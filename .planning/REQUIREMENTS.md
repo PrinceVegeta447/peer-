@@ -18,10 +18,10 @@
 
 ### Phase 2: Database Schema, Onboarding & Profiles
 
-- [ ] **DB-01**: All 18 normalized SQLAlchemy 2.0 models (UUID PKs, FKs, indexes, unique constraints, enums, timestamps) and initial Alembic migration
-- [ ] **PROF-01**: Multi-step onboarding flow (Personal Info, Skills I Can Teach, Skills I Want to Learn, Learning Preferences, Preview & Confirm)
-- [ ] **PROF-02**: Profile CRUD APIs (`GET/PATCH /api/v1/profiles/me`, `GET /api/v1/profiles/{user_id}`), profile completion percentage, and avatar upload integration structure
-- [ ] **SKILL-01**: Skills catalog, custom skill suggestions, and user skill management APIs (`GET /api/v1/skills`, `POST /api/v1/skills/suggest`, `PUT /api/v1/skills/me`)
+- [x] **DB-01**: All 18 normalized SQLAlchemy 2.0 models (UUID PKs, FKs, indexes, unique constraints, enums, timestamps) and initial Alembic migration
+- [x] **PROF-01**: Multi-step onboarding flow (Personal Info, Skills I Can Teach, Skills I Want to Learn, Learning Preferences, Preview & Confirm)
+- [x] **PROF-02**: Profile CRUD APIs (`GET/PATCH /api/v1/profiles/me`, `GET /api/v1/profiles/{user_id}`), profile completion percentage, and avatar upload integration structure
+- [x] **SKILL-01**: Skills catalog, custom skill suggestions, and user skill management APIs (`GET /api/v1/skills`, `POST /api/v1/skills/suggest`, `PUT /api/v1/skills/me`)
 
 ### Phase 3: Smart Matching, Discovery & Connections
 
@@ -77,7 +77,7 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | FOUND-01, FOUND-02, FOUND-03, FOUND-04, FOUND-05, LAND-01, AUTH-01, AUTH-02 | Phase 1 | Complete |
-| DB-01, PROF-01, PROF-02, SKILL-01 | Phase 2 | Pending |
+| DB-01, PROF-01, PROF-02, SKILL-01 | Phase 2 | Complete |
 | MATCH-01, MATCH-02, DISC-01, CONN-01 | Phase 3 | Pending |
 | SESS-01, SESS-02, SESS-03 | Phase 4 | Pending |
 | MSG-01, MSG-02, NOTF-01 | Phase 5 | Pending |

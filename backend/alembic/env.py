@@ -14,7 +14,11 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 settings = get_settings()
-if settings.is_database_configured:
+x_args = context.get_x_argument(as_dictionary=True)
+override_url = x_args.get("db_url")
+if override_url:
+    config.set_main_option("sqlalchemy.url", _normalize_database_url(override_url))
+elif settings.is_database_configured:
     config.set_main_option("sqlalchemy.url", _normalize_database_url(settings.DATABASE_URL))
 
 target_metadata = Base.metadata

@@ -62,6 +62,20 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def get_db_optional() -> Generator[Session | None, None, None]:
+    """Yield a database session if configured, or None when DB env vars are absent."""
+    engine = get_engine()
+    if engine is None or _session_factory is None:
+        yield None
+        return
+
+    db = _session_factory()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 def check_database_status() -> str:
     """Return honest DB health state: 'connected', 'unconfigured', or 'unreachable'."""
     settings = get_settings()

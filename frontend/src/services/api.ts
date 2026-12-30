@@ -1,5 +1,11 @@
 import { supabase } from "@/lib/supabase";
 import type { ApiEnvelope, ApiErrorPayload, AuthUser, HealthStatus } from "@/types/auth";
+import type {
+  ProfileUpdatePayload,
+  Skill,
+  StudentProfile,
+  UserSkillsUpdatePayload,
+} from "@/types/profile";
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
@@ -79,4 +85,36 @@ async function request<T>(
 export const api = {
   health: () => request<HealthStatus>(`${API_ORIGIN}/health`, { method: "GET" }, { requireAuth: false }),
   me: () => request<AuthUser>(`${API_BASE_URL}/auth/me`, { method: "GET" }),
+
+  // Profiles
+  getMyProfile: () => request<StudentProfile>(`${API_BASE_URL}/profiles/me`, { method: "GET" }),
+  updateMyProfile: (payload: ProfileUpdatePayload) =>
+    request<StudentProfile>(`${API_BASE_URL}/profiles/me`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  getPublicProfile: (userId: string) =>
+    request<Omit<StudentProfile, "email" | "timezone" | "onboarding_completed" | "total_learning_minutes" | "updated_at">>(
+      `${API_BASE_URL}/profiles/${encodeURIComponent(userId)}`,
+      { method: "GET" }
+    ),
+
+  // Skills
+  listSkills: (params?: { q?: string; category?: string }) => {
+    const search = new URLSearchParams();
+    if (params?.q) search.set("q", params.q);
+    if (params?.category) search.set("category", params.category);
+    const qs = search.toString();
+    return request<Skill[]>(`${API_BASE_URL}/skills${qs ? `?${qs}` : ""}`, { method: "GET" });
+  },
+  suggestSkill: (payload: { name: string; category: string }) =>
+    request<Skill>(`${API_BASE_URL}/skills/suggest`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateMySkills: (payload: UserSkillsUpdatePayload) =>
+    request<StudentProfile>(`${API_BASE_URL}/skills/me`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
 };

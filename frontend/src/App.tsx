@@ -14,6 +14,7 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 import { WorkspacePlaceholder } from "@/pages/WorkspacePlaceholder";
 import { ProtectedRoute, PublicOnlyRoute } from "@/routes/Guards";
 import { useAuthStore } from "@/stores/authStore";
@@ -166,16 +167,7 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/settings"
-                element={
-                  <WorkspacePlaceholder
-                    title="Account Settings"
-                    phase="Phase 2"
-                    description="Manage your profile details, skills, availability, and preferences."
-                  />
-                }
-              />
+              <Route path="/settings" element={<SettingsPage />} />
             </Route>
           </Route>
         </Routes>
