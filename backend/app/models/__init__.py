@@ -20,6 +20,12 @@ from app.models.messaging import (
     Notification,
 )
 from app.models.user import Availability, Profile, Skill, User, UserSkill
+from app.models.v3 import (
+    SkillEndorsement,
+    StudyCircle,
+    StudyCircleMember,
+    StudyCirclePost,
+)
 
 __all__ = [
     "User",
@@ -40,4 +46,8 @@ __all__ = [
     "Achievement",
     "UserAchievement",
     "XPTransaction",
+    "SkillEndorsement",
+    "StudyCircle",
+    "StudyCircleMember",
+    "StudyCirclePost",
 ]

@@ -25,6 +25,8 @@ const MatchesPage = lazy(() => import("@/pages/MatchesPage").then((m) => ({ defa
 const StudentProfilePage = lazy(() => import("@/pages/StudentProfilePage").then((m) => ({ default: m.StudentProfilePage })));
 const PublicPortfolioPage = lazy(() => import("@/pages/PublicPortfolioPage").then((m) => ({ default: m.PublicPortfolioPage })));
 const ConnectionsPage = lazy(() => import("@/pages/ConnectionsPage").then((m) => ({ default: m.ConnectionsPage })));
+const CirclesPage = lazy(() => import("@/pages/CirclesPage").then((m) => ({ default: m.CirclesPage })));
+const CircleDetailPage = lazy(() => import("@/pages/CircleDetailPage").then((m) => ({ default: m.CircleDetailPage })));
 const SessionsPage = lazy(() => import("@/pages/SessionsPage").then((m) => ({ default: m.SessionsPage })));
 const SessionDetailPage = lazy(() => import("@/pages/SessionDetailPage").then((m) => ({ default: m.SessionDetailPage })));
 const SessionRoomPage = lazy(() => import("@/pages/SessionRoomPage").then((m) => ({ default: m.SessionRoomPage })));
@@ -103,6 +105,8 @@ export function App() {
                 <Route path="/matches" element={<MatchesPage />} />
                 <Route path="/students/:userId" element={<StudentProfilePage />} />
                 <Route path="/connections" element={<ConnectionsPage />} />
+                <Route path="/circles" element={<CirclesPage />} />
+                <Route path="/circles/:circleId" element={<CircleDetailPage />} />
                 <Route path="/sessions" element={<SessionsPage />} />
                 <Route path="/sessions/:sessionId" element={<SessionDetailPage />} />
                 <Route path="/messages" element={<MessagesPage />} />

@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   Focus,
+  KanbanSquare,
   Maximize2,
   MessageSquare,
   Minimize2,
@@ -29,6 +30,7 @@ import { toast } from "sonner";
 import { CollaborativeCodeEditor } from "@/components/sessions/CollaborativeCodeEditor";
 import { CollaborativeWhiteboard } from "@/components/sessions/CollaborativeWhiteboard";
 import { InviteMembersModal } from "@/components/sessions/InviteMembersModal";
+import { SessionKanbanBoard } from "@/components/sessions/SessionKanbanBoard";
 import { WebRTCRoomStage } from "@/components/sessions/WebRTCRoomStage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,8 +95,8 @@ export function SessionRoomPage() {
   const userId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
 
   const [theaterMode, setTheaterMode] = useState(false);
-  const [stageView, setStageView] = useState<"video" | "whiteboard" | "code" | "split">("video");
-  const [splitTool, setSplitTool] = useState<"whiteboard" | "code">("code");
+  const [stageView, setStageView] = useState<"video" | "whiteboard" | "code" | "tasks" | "split">("video");
+  const [splitTool, setSplitTool] = useState<"whiteboard" | "code" | "tasks">("code");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [notesSynced, setNotesSynced] = useState(false);
@@ -411,6 +413,7 @@ export function SessionRoomPage() {
                 { id: "video", label: "Video", icon: Video },
                 { id: "whiteboard", label: "Board", icon: PenTool },
                 { id: "code", label: "Code", icon: Code2 },
+                { id: "tasks", label: "Tasks", icon: KanbanSquare },
                 { id: "split", label: "Split", icon: Columns2 },
               ] as const
             ).map(({ id, label, icon: Icon }) => (
@@ -418,7 +421,7 @@ export function SessionRoomPage() {
                 key={id}
                 type="button"
                 onClick={() => {
-                  if (id === "whiteboard" || id === "code") setSplitTool(id);
+                  if (id === "whiteboard" || id === "code" || id === "tasks") setSplitTool(id);
                   setStageView(id);
                 }}
                 title={
@@ -426,9 +429,11 @@ export function SessionRoomPage() {
                     ? "Whiteboard view"
                     : id === "code"
                       ? "Collaborative code editor"
-                      : id === "split"
-                        ? "Split view (tool + video)"
-                        : "Video view"
+                      : id === "tasks"
+                        ? "Study task board"
+                        : id === "split"
+                          ? "Split view (tool + video)"
+                          : "Video view"
                 }
                 aria-pressed={stageView === id}
                 className={cn(
@@ -564,11 +569,25 @@ export function SessionRoomPage() {
             <CollaborativeCodeEditor sessionId={room.session_id} displayName={room.display_name} />
           </div>
 
+          {/* Collaborative Study Task Kanban Board Pane */}
+          <div
+            className={cn(
+              "min-h-0 min-w-0",
+              !(stageView === "tasks" || (stageView === "split" && splitTool === "tasks")) && "hidden",
+              stageView === "tasks" && "flex-1",
+              stageView === "split" &&
+                splitTool === "tasks" &&
+                "flex-1 border-b border-white/10 md:border-b-0 md:border-r"
+            )}
+          >
+            <SessionKanbanBoard sessionId={room.session_id} displayName={room.display_name} />
+          </div>
+
           {/* Video Stage Pane (kept mounted when hidden so live audio/video call continues uninterrupted) */}
           <div
             className={cn(
               "relative min-h-0 min-w-0",
-              (stageView === "whiteboard" || stageView === "code") && "hidden",
+              (stageView === "whiteboard" || stageView === "code" || stageView === "tasks") && "hidden",
               stageView === "video" && "flex-1",
               stageView === "split" && "h-64 shrink-0 md:h-auto md:w-[300px] xl:w-[340px]"
             )}

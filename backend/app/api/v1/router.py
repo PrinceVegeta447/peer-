@@ -3,7 +3,9 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     analytics,
     auth,
+    circles,
     connections,
+    endorsements,
     leaderboard,
     matches,
     messaging,
@@ -28,3 +30,5 @@ api_router.include_router(notifications.router)
 api_router.include_router(reviews.router)
 api_router.include_router(leaderboard.router)
 api_router.include_router(analytics.router)
+api_router.include_router(endorsements.router)
+api_router.include_router(circles.router)

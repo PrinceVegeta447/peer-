@@ -191,3 +191,52 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
 --       )
 --     )
 --   );
+
+-- 12. PeerLoop v3 Tables (run AFTER `alembic upgrade head` for 0002_v3_endorsements_and_circles)
+ALTER TABLE public.skill_endorsements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_circles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_circle_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_circle_posts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "skill_endorsements_select_public"
+  ON public.skill_endorsements FOR SELECT
+  USING (true);
+
+CREATE POLICY "study_circles_select_visible"
+  ON public.study_circles FOR SELECT
+  TO authenticated
+  USING (
+    is_public = true
+    OR EXISTS (
+      SELECT 1 FROM public.study_circle_members m
+      WHERE m.circle_id = study_circles.id AND m.user_id = auth.uid()
+    )
+  );
+
+CREATE POLICY "study_circle_members_select_visible"
+  ON public.study_circle_members FOR SELECT
+  TO authenticated
+  USING (
+    user_id = auth.uid()
+    OR EXISTS (
+      SELECT 1 FROM public.study_circles c
+      WHERE c.id = study_circle_members.circle_id AND c.is_public = true
+    )
+  );
+
+CREATE POLICY "study_circle_posts_select_visible"
+  ON public.study_circle_posts FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.study_circles c
+      WHERE c.id = study_circle_posts.circle_id
+        AND (
+          c.is_public = true
+          OR EXISTS (
+            SELECT 1 FROM public.study_circle_members m
+            WHERE m.circle_id = c.id AND m.user_id = auth.uid()
+          )
+        )
+    )
+  );

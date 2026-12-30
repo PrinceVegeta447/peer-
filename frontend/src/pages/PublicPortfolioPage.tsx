@@ -6,6 +6,7 @@ import {
   BookOpen,
   Calendar,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
   Flame,
@@ -32,6 +33,13 @@ export function PublicPortfolioPage() {
   const query = useQuery({
     queryKey: ["public-portfolio", userId],
     queryFn: () => api.getPublicPortfolio(userId!),
+    enabled: Boolean(userId),
+    retry: false,
+  });
+
+  const endorsementsQuery = useQuery({
+    queryKey: ["user-endorsements", userId],
+    queryFn: () => api.getUserEndorsements(userId!),
     enabled: Boolean(userId),
     retry: false,
   });
@@ -222,6 +230,23 @@ export function PublicPortfolioPage() {
           )}
         </Card>
       </div>
+
+      {/* Verified Peer Skill Endorsements */}
+      {(endorsementsQuery.data?.length ?? 0) > 0 && (
+        <Card className="space-y-3 p-6">
+          <h2 className="inline-flex items-center gap-2 text-base font-semibold text-[var(--fg)]">
+            <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
+            Verified Peer Skill Endorsements
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {endorsementsQuery.data!.map((e) => (
+              <Badge key={e.skill_id} variant="success">
+                {e.skill_name} · Endorsed by {e.endorsement_count}
+              </Badge>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Unlocked Badges */}
       <Card className="space-y-4 p-6">

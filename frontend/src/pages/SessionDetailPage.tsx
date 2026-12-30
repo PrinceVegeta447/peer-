@@ -42,11 +42,19 @@ export function SessionDetailPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [endorseSkillId, setEndorseSkillId] = useState("");
+  const [endorsing, setEndorsing] = useState(false);
 
   const query = useQuery({
     queryKey: ["session-detail", sessionId],
     queryFn: () => api.getSession(sessionId!),
     enabled: Boolean(sessionId),
+  });
+
+  const skillsQuery = useQuery({
+    queryKey: ["skills-catalog"],
+    queryFn: () => api.listSkills(),
+    enabled: Boolean(query.data?.is_participant && query.data?.status === "completed"),
   });
 
   const refresh = () => {
@@ -455,6 +463,62 @@ export function SessionDetailPage() {
               </Button>
             </div>
           </form>
+
+          {/* Verified Peer Skill Endorsement */}
+          {(skillsQuery.data?.length ?? 0) > 0 && (
+            <div className="border-t border-[var(--border)] pt-4">
+              <p className="text-xs font-semibold text-[var(--fg)]">
+                Endorse a Skill Your Partner Demonstrated
+              </p>
+              <p className="mt-0.5 text-[11px] text-[var(--muted-fg)]">
+                Adds a verified peer-endorsement badge to their profile and public portfolio.
+              </p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <select
+                  value={endorseSkillId || skillsQuery.data![0]?.id || ""}
+                  onChange={(e) => setEndorseSkillId(e.target.value)}
+                  aria-label="Skill to endorse"
+                  className="h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--fg)]"
+                >
+                  {skillsQuery.data!.map((sk) => (
+                    <option key={sk.id} value={sk.id}>
+                      {sk.name} ({sk.category})
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  isLoading={endorsing}
+                  onClick={async () => {
+                    const target =
+                      revieweeId ||
+                      s.participants.find((p) => p.user_id !== currentUserId)?.user_id;
+                    const skId = endorseSkillId || skillsQuery.data![0]?.id;
+                    if (!target || !skId || !sessionId) return;
+                    setEndorsing(true);
+                    try {
+                      const res = await api.endorseSkill({
+                        endorsed_user_id: target,
+                        skill_id: skId,
+                        session_id: sessionId,
+                      });
+                      toast.success(`Endorsed ${res.skill_name}!`);
+                      queryClient.invalidateQueries({ queryKey: ["user-endorsements", target] });
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Could not endorse skill.");
+                    } finally {
+                      setEndorsing(false);
+                    }
+                  }}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                  Endorse Skill
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 

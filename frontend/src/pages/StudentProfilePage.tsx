@@ -40,6 +40,12 @@ export function StudentProfilePage() {
     enabled: Boolean(userId),
   });
 
+  const endorsementsQuery = useQuery({
+    queryKey: ["user-endorsements", userId],
+    queryFn: () => api.getUserEndorsements(userId!),
+    enabled: Boolean(userId),
+  });
+
   const handleConnect = async () => {
     if (!userId) return;
     setBusy(true);
@@ -293,6 +299,22 @@ export function StudentProfilePage() {
               <span className="text-xs text-[var(--muted-fg)]">Not specified</span>
             )}
           </div>
+
+          {(endorsementsQuery.data?.length ?? 0) > 0 && (
+            <div>
+              <h2 className="mb-2 text-sm font-semibold text-[var(--fg)]">
+                Verified Peer Endorsements
+              </h2>
+              <div className="flex flex-wrap gap-1.5">
+                {endorsementsQuery.data!.map((e) => (
+                  <Badge key={e.skill_id} variant="success">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {e.skill_name} · {e.endorsement_count}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 

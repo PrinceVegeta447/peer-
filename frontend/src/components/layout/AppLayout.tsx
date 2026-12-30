@@ -10,13 +10,16 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Search,
   Settings,
   Sparkles,
   Trophy,
   Users,
+  UsersRound,
   X,
 } from "lucide-react";
 
+import { CommandPalette } from "@/components/layout/CommandPalette";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { NotificationBell } from "@/components/messaging/NotificationBell";
 import { Button } from "@/components/ui/button";
@@ -30,6 +33,7 @@ const sidebarNav = [
   { label: "Explore Students", to: "/explore", icon: Compass },
   { label: "Find Partners", to: "/matches", icon: Sparkles },
   { label: "Connections", to: "/connections", icon: Users },
+  { label: "Study Circles", to: "/circles", icon: UsersRound },
   { label: "Sessions", to: "/sessions", icon: Calendar },
   { label: "Messages", to: "/messages", icon: MessageSquare },
   { label: "Notifications", to: "/notifications", icon: Bell },
@@ -40,6 +44,7 @@ const sidebarNav = [
 
 export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const navigate = useNavigate();
   const { profile, supabaseUser, signOut } = useAuthStore();
 
@@ -170,6 +175,20 @@ export function AppLayout() {
             PeerLoop Student Workspace
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open command palette"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--muted-fg)] transition-colors hover:border-[var(--primary)]/40 hover:text-[var(--fg)] sm:w-52 sm:justify-between cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Search…</span>
+              </span>
+              <kbd className="hidden rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold sm:inline">
+                Ctrl K
+              </kbd>
+            </button>
             <NotificationBell />
             <ThemeToggle />
           </div>
@@ -179,6 +198,8 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   );
 }

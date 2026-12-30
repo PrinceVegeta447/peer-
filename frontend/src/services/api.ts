@@ -29,6 +29,13 @@ import type {
   ReviewItem,
   UserReviews,
 } from "@/types/gamification";
+import type {
+  CircleDetail,
+  CirclePost,
+  CircleSummary,
+  EndorsementItem,
+  SkillEndorsementCount,
+} from "@/types/v3";
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
@@ -333,5 +340,65 @@ export const api = {
   getDashboardAnalytics: () =>
     request<DashboardAnalytics>(`${API_BASE_URL}/analytics/dashboard`, {
       method: "GET",
+    }),
+
+  // v3: Verified Peer Skill Endorsements
+  endorseSkill: (payload: { endorsed_user_id: string; skill_id: string; session_id: string }) =>
+    request<EndorsementItem>(`${API_BASE_URL}/endorsements`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getUserEndorsements: (userId: string) =>
+    request<SkillEndorsementCount[]>(
+      `${API_BASE_URL}/endorsements/users/${encodeURIComponent(userId)}`,
+      { method: "GET" },
+      { requireAuth: false }
+    ),
+
+  // v3: Study Circles
+  listCircles: (params?: { q?: string; scope?: "all" | "mine" }) => {
+    const search = new URLSearchParams();
+    if (params?.q) search.set("q", params.q);
+    if (params?.scope) search.set("scope", params.scope);
+    const qs = search.toString();
+    return request<CircleSummary[]>(`${API_BASE_URL}/circles${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+    });
+  },
+  createCircle: (payload: {
+    name: string;
+    topic: string;
+    description?: string;
+    is_public: boolean;
+  }) =>
+    request<CircleDetail>(`${API_BASE_URL}/circles`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getCircleDetail: (circleId: string) =>
+    request<CircleDetail>(`${API_BASE_URL}/circles/${encodeURIComponent(circleId)}`, {
+      method: "GET",
+    }),
+  joinCircle: (circleId: string) =>
+    request<CircleDetail>(`${API_BASE_URL}/circles/${encodeURIComponent(circleId)}/join`, {
+      method: "POST",
+    }),
+  leaveCircle: (circleId: string) =>
+    request<{ left: boolean }>(`${API_BASE_URL}/circles/${encodeURIComponent(circleId)}/leave`, {
+      method: "POST",
+    }),
+  createCirclePost: (circleId: string, payload: { body: string; session_id?: string }) =>
+    request<CirclePost>(`${API_BASE_URL}/circles/${encodeURIComponent(circleId)}/posts`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteCirclePost: (circleId: string, postId: string) =>
+    request<{ deleted: boolean }>(
+      `${API_BASE_URL}/circles/${encodeURIComponent(circleId)}/posts/${encodeURIComponent(postId)}`,
+      { method: "DELETE" }
+    ),
+  deleteCircle: (circleId: string) =>
+    request<{ deleted: boolean }>(`${API_BASE_URL}/circles/${encodeURIComponent(circleId)}`, {
+      method: "DELETE",
     }),
 };
