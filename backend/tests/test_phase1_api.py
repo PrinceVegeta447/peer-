@@ -140,3 +140,29 @@ def test_auth_me_returns_503_when_auth_not_configured():
     res = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer any.fake.token"})
     assert res.status_code == 503
     assert res.json()["error"]["code"] == "AUTH_NOT_CONFIGURED"
+
+
+def test_auth_me_allows_minor_clock_skew_on_iat():
+    user_id = str(uuid4())
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": user_id,
+            "email": "skew@uni.edu",
+            "aud": "authenticated",
+            "iss": f"{TEST_ISSUER_BASE}/auth/v1",
+            "role": "authenticated",
+            "iat": int((now + timedelta(seconds=5)).timestamp()),
+            "exp": int((now + timedelta(hours=1)).timestamp()),
+            "user_metadata": {"full_name": "Skew User", "email_verified": True},
+        },
+        TEST_SECRET,
+        algorithm="HS256",
+    )
+    app = create_application()
+    app.dependency_overrides[get_settings] = _make_test_settings
+    client = TestClient(app)
+
+    res = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert res.status_code == 200
+    assert res.json()["data"]["id"] == user_id

@@ -1,8 +1,19 @@
 from datetime import datetime, timezone
+from enum import Enum
+from typing import Type
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Uuid
+from sqlalchemy import DateTime, Enum as SAEnum, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
+
+
+def pg_enum(enum_cls: Type[Enum], name: str) -> SAEnum:
+    """SQLAlchemy Enum that persists lowercase `.value` strings to match Alembic/PostgreSQL."""
+    return SAEnum(
+        enum_cls,
+        name=name,
+        values_callable=lambda obj: [member.value for member in obj],
+    )
 
 
 def utcnow() -> datetime:

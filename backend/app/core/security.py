@@ -73,6 +73,7 @@ def decode_supabase_jwt(token: str, settings: Settings | None = None) -> dict[st
     decode_options = {"require": ["sub", "exp"]}
     decode_kwargs: dict[str, Any] = {
         "options": decode_options,
+        "leeway": max(0, cfg.SUPABASE_JWT_LEEWAY_SECONDS),
     }
     if cfg.SUPABASE_JWT_AUDIENCE:
         decode_kwargs["audience"] = cfg.SUPABASE_JWT_AUDIENCE

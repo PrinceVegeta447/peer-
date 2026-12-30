@@ -17,7 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.enums import LearningMode, RequestStatus, SessionParticipantRole, SessionStatus
-from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, pg_enum
 
 
 class ConnectionRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -36,7 +36,7 @@ class ConnectionRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     message: Mapped[str | None] = mapped_column(String(400), nullable=True)
     status: Mapped[RequestStatus] = mapped_column(
-        SAEnum(RequestStatus, name="request_status_enum"),
+        pg_enum(RequestStatus, "request_status_enum"),
         nullable=False,
         default=RequestStatus.PENDING,
         index=True,
@@ -81,13 +81,13 @@ class LearningSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
     meeting_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
     learning_mode: Mapped[LearningMode] = mapped_column(
-        SAEnum(LearningMode, name="learning_mode_enum"),
+        pg_enum(LearningMode, "learning_mode_enum"),
         nullable=False,
         default=LearningMode.ONLINE,
     )
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
     status: Mapped[SessionStatus] = mapped_column(
-        SAEnum(SessionStatus, name="session_status_enum"),
+        pg_enum(SessionStatus, "session_status_enum"),
         nullable=False,
         default=SessionStatus.SCHEDULED,
     )
@@ -113,7 +113,7 @@ class SessionParticipant(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     role: Mapped[SessionParticipantRole] = mapped_column(
-        SAEnum(SessionParticipantRole, name="session_participant_role_enum"),
+        pg_enum(SessionParticipantRole, "session_participant_role_enum"),
         nullable=False,
         default=SessionParticipantRole.PARTICIPANT,
     )
@@ -135,7 +135,7 @@ class SessionRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     message: Mapped[str | None] = mapped_column(String(400), nullable=True)
     status: Mapped[RequestStatus] = mapped_column(
-        SAEnum(RequestStatus, name="request_status_enum"),
+        pg_enum(RequestStatus, "request_status_enum"),
         nullable=False,
         default=RequestStatus.PENDING,
         index=True,

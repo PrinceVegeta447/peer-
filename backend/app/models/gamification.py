@@ -17,7 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.enums import XPReason
-from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, utcnow
+from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, pg_enum, utcnow
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -86,7 +86,7 @@ class XPTransaction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[XPReason] = mapped_column(
-        SAEnum(XPReason, name="xp_reason_enum"), nullable=False
+        pg_enum(XPReason, "xp_reason_enum"), nullable=False
     )
     source_type: Mapped[str] = mapped_column(String(60), nullable=False)
     source_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)

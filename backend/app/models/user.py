@@ -20,7 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.enums import LearningMode, LearningStyle, ProficiencyLevel, SkillType, TimeSlot
-from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, pg_enum
 
 if TYPE_CHECKING:
     from app.models.gamification import UserAchievement, XPTransaction
@@ -80,13 +80,13 @@ class Profile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     preferred_language: Mapped[str] = mapped_column(String(60), nullable=False, default="English", index=True)
     learning_mode: Mapped[LearningMode] = mapped_column(
-        SAEnum(LearningMode, name="learning_mode_enum"),
+        pg_enum(LearningMode, "learning_mode_enum"),
         nullable=False,
         default=LearningMode.ONLINE,
         index=True,
     )
     learning_style: Mapped[LearningStyle] = mapped_column(
-        SAEnum(LearningStyle, name="learning_style_enum"),
+        pg_enum(LearningStyle, "learning_style_enum"),
         nullable=False,
         default=LearningStyle.MIXED,
     )
@@ -142,11 +142,11 @@ class UserSkill(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         index=True,
     )
     skill_type: Mapped[SkillType] = mapped_column(
-        SAEnum(SkillType, name="skill_type_enum"),
+        pg_enum(SkillType, "skill_type_enum"),
         nullable=False,
     )
     proficiency_level: Mapped[ProficiencyLevel] = mapped_column(
-        SAEnum(ProficiencyLevel, name="proficiency_level_enum"),
+        pg_enum(ProficiencyLevel, "proficiency_level_enum"),
         nullable=False,
         default=ProficiencyLevel.INTERMEDIATE,
     )
@@ -171,7 +171,7 @@ class Availability(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # 0 = Monday ... 6 = Sunday
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False)
     time_slot: Mapped[TimeSlot] = mapped_column(
-        SAEnum(TimeSlot, name="time_slot_enum"),
+        pg_enum(TimeSlot, "time_slot_enum"),
         nullable=False,
     )
 

@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import AppError
@@ -59,9 +60,17 @@ def ensure_user_and_profile(db: Session, auth_user: AuthenticatedUser) -> tuple[
         changed = True
 
     if changed:
-        db.commit()
-        db.refresh(user)
-        db.refresh(profile)
+        try:
+            db.commit()
+            db.refresh(user)
+            db.refresh(profile)
+        except IntegrityError:
+            # Handle concurrent first-login requests initializing the same user/profile
+            db.rollback()
+            user = db.get(User, auth_user.user_id)
+            profile = db.scalar(select(Profile).where(Profile.user_id == auth_user.user_id))
+            if user is None or profile is None:
+                raise
 
     return user, profile
 
