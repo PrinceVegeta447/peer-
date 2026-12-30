@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Code2,
   Columns2,
   Copy,
   Download,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { CollaborativeCodeEditor } from "@/components/sessions/CollaborativeCodeEditor";
 import { CollaborativeWhiteboard } from "@/components/sessions/CollaborativeWhiteboard";
 import { InviteMembersModal } from "@/components/sessions/InviteMembersModal";
 import { WebRTCRoomStage } from "@/components/sessions/WebRTCRoomStage";
@@ -91,7 +93,8 @@ export function SessionRoomPage() {
   const userId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
 
   const [theaterMode, setTheaterMode] = useState(false);
-  const [stageView, setStageView] = useState<"video" | "whiteboard" | "split">("video");
+  const [stageView, setStageView] = useState<"video" | "whiteboard" | "code" | "split">("video");
+  const [splitTool, setSplitTool] = useState<"whiteboard" | "code">("code");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [notesSynced, setNotesSynced] = useState(false);
@@ -397,7 +400,7 @@ export function SessionRoomPage() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* Stage View Switcher: Video | Whiteboard | Split */}
+          {/* Stage View Switcher: Video | Board | Code | Split */}
           <div
             className="inline-flex h-8 items-center rounded-lg border border-white/10 bg-white/5 p-0.5 text-[11px] font-semibold"
             role="group"
@@ -407,14 +410,26 @@ export function SessionRoomPage() {
               [
                 { id: "video", label: "Video", icon: Video },
                 { id: "whiteboard", label: "Board", icon: PenTool },
+                { id: "code", label: "Code", icon: Code2 },
                 { id: "split", label: "Split", icon: Columns2 },
               ] as const
             ).map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
-                onClick={() => setStageView(id)}
-                title={id === "whiteboard" ? "Whiteboard view" : id === "split" ? "Split view" : "Video view"}
+                onClick={() => {
+                  if (id === "whiteboard" || id === "code") setSplitTool(id);
+                  setStageView(id);
+                }}
+                title={
+                  id === "whiteboard"
+                    ? "Whiteboard view"
+                    : id === "code"
+                      ? "Collaborative code editor"
+                      : id === "split"
+                        ? "Split view (tool + video)"
+                        : "Video view"
+                }
                 aria-pressed={stageView === id}
                 className={cn(
                   "inline-flex h-7 items-center gap-1 rounded-md px-2 transition-colors cursor-pointer",
@@ -512,7 +527,7 @@ export function SessionRoomPage() {
 
       {/* Main Split Studio */}
       <div className={cn("grid min-h-0 flex-1", theaterMode ? "grid-cols-1" : "lg:grid-cols-12")}>
-        {/* Main Stage: Video, Collaborative Whiteboard, or Split (both kept mounted to preserve live call & sync) */}
+        {/* Main Stage: Video, Collaborative Whiteboard, Code Editor, or Split (all kept mounted to preserve live call & sync) */}
         <div
           className={cn(
             "relative flex min-h-[420px] min-w-0 bg-black",
@@ -524,19 +539,36 @@ export function SessionRoomPage() {
           <div
             className={cn(
               "min-h-0 min-w-0",
-              stageView === "video" && "hidden",
+              !(stageView === "whiteboard" || (stageView === "split" && splitTool === "whiteboard")) &&
+                "hidden",
               stageView === "whiteboard" && "flex-1",
-              stageView === "split" && "flex-1 border-b border-white/10 md:border-b-0 md:border-r"
+              stageView === "split" &&
+                splitTool === "whiteboard" &&
+                "flex-1 border-b border-white/10 md:border-b-0 md:border-r"
             )}
           >
             <CollaborativeWhiteboard sessionId={room.session_id} />
+          </div>
+
+          {/* Collaborative Code Editor Pane */}
+          <div
+            className={cn(
+              "min-h-0 min-w-0",
+              !(stageView === "code" || (stageView === "split" && splitTool === "code")) && "hidden",
+              stageView === "code" && "flex-1",
+              stageView === "split" &&
+                splitTool === "code" &&
+                "flex-1 border-b border-white/10 md:border-b-0 md:border-r"
+            )}
+          >
+            <CollaborativeCodeEditor sessionId={room.session_id} displayName={room.display_name} />
           </div>
 
           {/* Video Stage Pane (kept mounted when hidden so live audio/video call continues uninterrupted) */}
           <div
             className={cn(
               "relative min-h-0 min-w-0",
-              stageView === "whiteboard" && "hidden",
+              (stageView === "whiteboard" || stageView === "code") && "hidden",
               stageView === "video" && "flex-1",
               stageView === "split" && "h-64 shrink-0 md:h-auto md:w-[300px] xl:w-[340px]"
             )}

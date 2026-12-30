@@ -18,6 +18,13 @@ export default defineConfig({
           "data-vendor": ["@tanstack/react-query", "zustand", "@supabase/supabase-js"],
           "motion-vendor": ["framer-motion"],
           "charts-vendor": ["recharts"],
+          "editor-vendor": [
+            "codemirror",
+            "@codemirror/state",
+            "@codemirror/view",
+            "@codemirror/language",
+            "@codemirror/theme-one-dark",
+          ],
         },
       },
     },
