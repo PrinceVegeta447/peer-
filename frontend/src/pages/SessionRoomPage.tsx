@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Columns2,
   Copy,
   Download,
   ExternalLink,
@@ -14,6 +15,7 @@ import {
   Minimize2,
   NotebookPen,
   Pause,
+  PenTool,
   Play,
   RotateCcw,
   Send,
@@ -23,6 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { CollaborativeWhiteboard } from "@/components/sessions/CollaborativeWhiteboard";
 import { InviteMembersModal } from "@/components/sessions/InviteMembersModal";
 import { WebRTCRoomStage } from "@/components/sessions/WebRTCRoomStage";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +91,7 @@ export function SessionRoomPage() {
   const userId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
 
   const [theaterMode, setTheaterMode] = useState(false);
+  const [stageView, setStageView] = useState<"video" | "whiteboard" | "split">("video");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [notesSynced, setNotesSynced] = useState(false);
@@ -393,6 +397,38 @@ export function SessionRoomPage() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {/* Stage View Switcher: Video | Whiteboard | Split */}
+          <div
+            className="inline-flex h-8 items-center rounded-lg border border-white/10 bg-white/5 p-0.5 text-[11px] font-semibold"
+            role="group"
+            aria-label="Stage view mode"
+          >
+            {(
+              [
+                { id: "video", label: "Video", icon: Video },
+                { id: "whiteboard", label: "Board", icon: PenTool },
+                { id: "split", label: "Split", icon: Columns2 },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setStageView(id)}
+                title={id === "whiteboard" ? "Whiteboard view" : id === "split" ? "Split view" : "Video view"}
+                aria-pressed={stageView === id}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1 rounded-md px-2 transition-colors cursor-pointer",
+                  stageView === id
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">{label}</span>
+              </button>
+            ))}
+          </div>
+
           {/* Focus Mode Toggle with Live Focus % */}
           <button
             type="button"
@@ -476,30 +512,58 @@ export function SessionRoomPage() {
 
       {/* Main Split Studio */}
       <div className={cn("grid min-h-0 flex-1", theaterMode ? "grid-cols-1" : "lg:grid-cols-12")}>
-        {/* Native PeerLoop Multi-Peer WebRTC Stage */}
-        <div className={cn("relative min-h-[420px] bg-black", !theaterMode && "lg:col-span-9")}>
-          {room.provider === "daily" && embedSrc ? (
-            <iframe
-              src={embedSrc}
-              title={`PeerLoop Session Room — ${room.title}`}
-              allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; speaker-selection"
-              allowFullScreen
-              className="h-full w-full border-0"
-            />
-          ) : (
-            <WebRTCRoomStage
-              sessionId={room.session_id}
-              displayName={room.display_name}
-              iceServers={room.ice_servers}
-              isHost={room.is_host}
-              peerFocusMap={peerFocusMap}
-              onLeave={() => navigate(`/sessions/${room.session_id}`)}
-            />
+        {/* Main Stage: Video, Collaborative Whiteboard, or Split (both kept mounted to preserve live call & sync) */}
+        <div
+          className={cn(
+            "relative flex min-h-[420px] min-w-0 bg-black",
+            !theaterMode && "lg:col-span-9",
+            stageView === "split" ? "flex-col md:flex-row" : "flex-col"
           )}
+        >
+          {/* Collaborative Whiteboard Pane */}
+          <div
+            className={cn(
+              "min-h-0 min-w-0",
+              stageView === "video" && "hidden",
+              stageView === "whiteboard" && "flex-1",
+              stageView === "split" && "flex-1 border-b border-white/10 md:border-b-0 md:border-r"
+            )}
+          >
+            <CollaborativeWhiteboard sessionId={room.session_id} />
+          </div>
+
+          {/* Video Stage Pane (kept mounted when hidden so live audio/video call continues uninterrupted) */}
+          <div
+            className={cn(
+              "relative min-h-0 min-w-0",
+              stageView === "whiteboard" && "hidden",
+              stageView === "video" && "flex-1",
+              stageView === "split" && "h-64 shrink-0 md:h-auto md:w-[300px] xl:w-[340px]"
+            )}
+          >
+            {room.provider === "daily" && embedSrc ? (
+              <iframe
+                src={embedSrc}
+                title={`PeerLoop Session Room — ${room.title}`}
+                allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; speaker-selection"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+            ) : (
+              <WebRTCRoomStage
+                sessionId={room.session_id}
+                displayName={room.display_name}
+                iceServers={room.ice_servers}
+                isHost={room.is_host}
+                peerFocusMap={peerFocusMap}
+                onLeave={() => navigate(`/sessions/${room.session_id}`)}
+              />
+            )}
+          </div>
 
           {/* Floating Focus pill when in Theater Mode + Focus Mode */}
           {theaterMode && focusMode && (
-            <div className="absolute right-6 top-6 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/70 px-3.5 py-2 backdrop-blur-md">
+            <div className="pointer-events-none absolute right-6 top-16 z-20 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/70 px-3.5 py-2 backdrop-blur-md">
               <FocusRing percentage={focusPercentage} />
               <div className="text-xs">
                 <p className="font-semibold text-white">Focus Active</p>
