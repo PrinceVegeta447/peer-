@@ -15,6 +15,7 @@ import type {
   MatchStudent,
   PaginatedMatches,
 } from "@/types/matching";
+import type { LearningSessionItem, SessionCreatePayload } from "@/types/session";
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
@@ -182,5 +183,46 @@ export const api = {
     request<{ deleted: boolean }>(
       `${API_BASE_URL}/connections/${encodeURIComponent(connectionId)}`,
       { method: "DELETE" }
+    ),
+
+  // Sessions
+  createSession: (payload: SessionCreatePayload) =>
+    request<LearningSessionItem>(`${API_BASE_URL}/sessions`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listSessions: (scope: "upcoming" | "past" | "mine" | "discover" = "upcoming") =>
+    request<LearningSessionItem[]>(`${API_BASE_URL}/sessions?scope=${encodeURIComponent(scope)}`, {
+      method: "GET",
+    }),
+  getSession: (sessionId: string) =>
+    request<LearningSessionItem>(`${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "GET",
+    }),
+  requestJoinSession: (sessionId: string, message?: string) =>
+    request<LearningSessionItem>(
+      `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/join`,
+      {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }
+    ),
+  respondSessionRequest: (sessionId: string, requestId: string, action: "accept" | "reject") =>
+    request<LearningSessionItem>(
+      `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/requests/${encodeURIComponent(requestId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ action }),
+      }
+    ),
+  completeSession: (sessionId: string) =>
+    request<LearningSessionItem>(
+      `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/complete`,
+      { method: "POST" }
+    ),
+  cancelSession: (sessionId: string) =>
+    request<LearningSessionItem>(
+      `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/cancel`,
+      { method: "POST" }
     ),
 };

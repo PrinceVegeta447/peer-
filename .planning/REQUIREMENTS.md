@@ -32,9 +32,9 @@
 
 ### Phase 4: Learning Sessions
 
-- [ ] **SESS-01**: Session CRUD, invite connected users, join requests, accept/reject requests, cancel, and complete APIs
-- [ ] **SESS-02**: Timezone-aware timestamps, scheduling validation, and participant-only access enforcement
-- [ ] **SESS-03**: Learning Sessions page (upcoming, past, calendar-style view) and Session Details page
+- [x] **SESS-01**: Session CRUD, invite connected users, join requests, accept/reject requests, cancel, and complete APIs
+- [x] **SESS-02**: Timezone-aware timestamps, scheduling validation, and participant-only access enforcement
+- [x] **SESS-03**: Learning Sessions page (upcoming, past, calendar-style view) and Session Details page
 
 ### Phase 5: Real-Time Messaging & Notifications
 
@@ -79,7 +79,7 @@
 | FOUND-01, FOUND-02, FOUND-03, FOUND-04, FOUND-05, LAND-01, AUTH-01, AUTH-02 | Phase 1 | Complete |
 | DB-01, PROF-01, PROF-02, SKILL-01 | Phase 2 | Complete |
 | MATCH-01, MATCH-02, DISC-01, CONN-01 | Phase 3 | Complete |
-| SESS-01, SESS-02, SESS-03 | Phase 4 | Pending |
+| SESS-01, SESS-02, SESS-03 | Phase 4 | Complete |
 | MSG-01, MSG-02, NOTF-01 | Phase 5 | Pending |
 | GAMI-01, REV-01, LEAD-01, DASH-01 | Phase 6 | Pending |
 | SEED-01, TEST-01, TEST-02, SEC-01 | Phase 7 | Pending |

@@ -17,6 +17,8 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
+import { SessionDetailPage } from "@/pages/SessionDetailPage";
+import { SessionsPage } from "@/pages/SessionsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { StudentProfilePage } from "@/pages/StudentProfilePage";
 import { WorkspacePlaceholder } from "@/pages/WorkspacePlaceholder";
@@ -75,26 +77,8 @@ export function App() {
               <Route path="/matches" element={<MatchesPage />} />
               <Route path="/students/:userId" element={<StudentProfilePage />} />
               <Route path="/connections" element={<ConnectionsPage />} />
-              <Route
-                path="/sessions"
-                element={
-                  <WorkspacePlaceholder
-                    title="Learning Sessions"
-                    phase="Phase 4"
-                    description="Create, invite, schedule, and track upcoming and past peer learning sessions."
-                  />
-                }
-              />
-              <Route
-                path="/sessions/:sessionId"
-                element={
-                  <WorkspacePlaceholder
-                    title="Session Details"
-                    phase="Phase 4"
-                    description="Access private session details, meeting links, participants, and status controls."
-                  />
-                }
-              />
+              <Route path="/sessions" element={<SessionsPage />} />
+              <Route path="/sessions/:sessionId" element={<SessionDetailPage />} />
               <Route
                 path="/messages"
                 element={
