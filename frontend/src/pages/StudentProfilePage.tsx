@@ -9,6 +9,7 @@ import {
   Clock,
   GraduationCap,
   MapPin,
+  Share2,
   Star,
   UserMinus,
   UserPlus,
@@ -159,7 +160,13 @@ export function StudentProfilePage() {
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/u/${s.user_id}`}>
+              <Button variant="outline">
+                <Share2 className="h-4 w-4" />
+                Portfolio
+              </Button>
+            </Link>
             {s.connection_status === "connected" && s.connection_id ? (
               <>
                 <Button variant="secondary" disabled>

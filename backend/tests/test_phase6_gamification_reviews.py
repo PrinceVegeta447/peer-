@@ -168,3 +168,20 @@ def test_reviews_achievements_leaderboard_and_dashboard_analytics(client):
     assert dash["weekly_goal_completed_hours"] >= 0
     unlocked_codes = {a["code"] for a in dash["achievements"] if a["unlocked"]}
     assert {"first_connection", "first_learning_session", "first_teaching_session"}.issubset(unlocked_codes)
+
+    # Unauthenticated public portfolio endpoint exposes verified stats without email or private fields
+    portfolio_res = client.get(f"/api/v1/profiles/{host_id}/portfolio")
+    assert portfolio_res.status_code == 200
+    portfolio = portfolio_res.json()["data"]
+    assert "email" not in portfolio
+    assert portfolio["full_name"] == "Host"
+    assert portfolio["total_xp"] == 100
+    assert portfolio["sessions_completed"] == 1
+    assert portfolio["avg_rating"] == 5.0
+    assert portfolio["current_streak_days"] >= 1
+    assert len(portfolio["recent_reviews"]) == 1
+    assert "session_id" not in portfolio["recent_reviews"][0]
+    assert len(portfolio["achievements"]) >= 3
+
+    # Unknown portfolio returns 404
+    assert client.get(f"/api/v1/profiles/{uuid4()}/portfolio").status_code == 404

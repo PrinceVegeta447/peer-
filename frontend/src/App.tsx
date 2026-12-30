@@ -23,6 +23,7 @@ const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ 
 const ExplorePage = lazy(() => import("@/pages/ExplorePage").then((m) => ({ default: m.ExplorePage })));
 const MatchesPage = lazy(() => import("@/pages/MatchesPage").then((m) => ({ default: m.MatchesPage })));
 const StudentProfilePage = lazy(() => import("@/pages/StudentProfilePage").then((m) => ({ default: m.StudentProfilePage })));
+const PublicPortfolioPage = lazy(() => import("@/pages/PublicPortfolioPage").then((m) => ({ default: m.PublicPortfolioPage })));
 const ConnectionsPage = lazy(() => import("@/pages/ConnectionsPage").then((m) => ({ default: m.ConnectionsPage })));
 const SessionsPage = lazy(() => import("@/pages/SessionsPage").then((m) => ({ default: m.SessionsPage })));
 const SessionDetailPage = lazy(() => import("@/pages/SessionDetailPage").then((m) => ({ default: m.SessionDetailPage })));
@@ -72,6 +73,7 @@ export function App() {
             <Route element={<PublicLayout />}>
               <Route path="/" element={<LandingPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/u/:userId" element={<PublicPortfolioPage />} />
               <Route element={<PublicOnlyRoute />}>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />

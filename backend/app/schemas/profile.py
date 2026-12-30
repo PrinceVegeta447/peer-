@@ -137,3 +137,44 @@ class PublicProfileOut(BaseModel):
     teach_skills: List[UserSkillOut]
     learn_skills: List[UserSkillOut]
     availability: List[AvailabilitySlotOut]
+
+
+class PortfolioAchievementOut(BaseModel):
+    code: str
+    name: str
+    description: str
+    icon: str
+    unlocked_at: datetime | None = None
+
+
+class PortfolioReviewOut(BaseModel):
+    reviewer_name: str
+    rating: int
+    comment: str | None = None
+    created_at: datetime
+
+
+class PublicPortfolioOut(BaseModel):
+    user_id: UUID
+    full_name: str
+    avatar_url: str | None = None
+    college: str | None = None
+    course_branch: str | None = None
+    academic_year: str | None = None
+    location: str | None = None
+    bio: str | None = None
+    preferred_language: str
+    learning_mode: LearningMode
+    learning_style: LearningStyle
+    avg_rating: float
+    review_count: int
+    total_xp: int
+    sessions_completed: int
+    total_learning_hours: float
+    current_streak_days: int
+    longest_streak_days: int
+    member_since: datetime
+    teach_skills: List[UserSkillOut]
+    learn_skills: List[UserSkillOut]
+    achievements: List[PortfolioAchievementOut]
+    recent_reviews: List[PortfolioReviewOut]

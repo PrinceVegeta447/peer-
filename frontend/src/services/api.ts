@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase";
 import type { ApiEnvelope, ApiErrorPayload, AuthUser, HealthStatus } from "@/types/auth";
 import type {
   ProfileUpdatePayload,
+  PublicPortfolio,
   Skill,
   StudentProfile,
   UserSkillsUpdatePayload,
@@ -119,6 +120,12 @@ export const api = {
     request<Omit<StudentProfile, "email" | "timezone" | "onboarding_completed" | "total_learning_minutes" | "updated_at">>(
       `${API_BASE_URL}/profiles/${encodeURIComponent(userId)}`,
       { method: "GET" }
+    ),
+  getPublicPortfolio: (userId: string) =>
+    request<PublicPortfolio>(
+      `${API_BASE_URL}/profiles/${encodeURIComponent(userId)}/portfolio`,
+      { method: "GET" },
+      { requireAuth: false }
     ),
 
   // Skills

@@ -81,6 +81,47 @@ export interface UserSkillsUpdatePayload {
   learn: SkillSelectionPayload[];
 }
 
+export interface PortfolioAchievement {
+  code: string;
+  name: string;
+  description: string;
+  icon: string;
+  unlocked_at: string | null;
+}
+
+export interface PortfolioReview {
+  reviewer_name: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+}
+
+export interface PublicPortfolio {
+  user_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  college: string | null;
+  course_branch: string | null;
+  academic_year: string | null;
+  location: string | null;
+  bio: string | null;
+  preferred_language: string;
+  learning_mode: LearningMode;
+  learning_style: LearningStyle;
+  avg_rating: number;
+  review_count: number;
+  total_xp: number;
+  sessions_completed: number;
+  total_learning_hours: number;
+  current_streak_days: number;
+  longest_streak_days: number;
+  member_since: string;
+  teach_skills: UserSkill[];
+  learn_skills: UserSkill[];
+  achievements: PortfolioAchievement[];
+  recent_reviews: PortfolioReview[];
+}
+
 export const DAYS_OF_WEEK = [
   { value: 0, label: "Mon" },
   { value: 1, label: "Tue" },

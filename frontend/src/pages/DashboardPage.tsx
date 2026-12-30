@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -9,6 +10,7 @@ import {
   Clock,
   MessageSquare,
   Settings,
+  Share2,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -25,6 +27,7 @@ import {
 import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
 import { StreakGoalCard } from "@/components/dashboard/StreakGoalCard";
 import { ProfileCompletionBar } from "@/components/profiles/ProfileCompletionBar";
+import { ShareCardModal } from "@/components/profiles/ShareCardModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
@@ -34,6 +37,7 @@ import { useAuthStore } from "@/stores/authStore";
 
 export function DashboardPage() {
   const { profile, supabaseUser } = useAuthStore();
+  const [shareOpen, setShareOpen] = useState(false);
 
   const analyticsQuery = useQuery({
     queryKey: ["dashboard-analytics"],
@@ -49,6 +53,13 @@ export function DashboardPage() {
 
   const student = profileQuery.data;
   const analytics = analyticsQuery.data;
+  const myUserId = student?.user_id || profile?.id || supabaseUser?.id || "";
+
+  const portfolioQuery = useQuery({
+    queryKey: ["public-portfolio", myUserId],
+    queryFn: () => api.getPublicPortfolio(myUserId),
+    enabled: Boolean(myUserId) && shareOpen,
+  });
   const displayName =
     student?.full_name ||
     profile?.full_name ||
@@ -83,6 +94,12 @@ export function DashboardPage() {
               Sessions
             </Button>
           </Link>
+          {myUserId && (
+            <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
+              <Share2 className="h-4 w-4" />
+              Share Card
+            </Button>
+          )}
           <Link to="/settings">
             <Button variant="ghost" size="sm">
               <Settings className="h-4 w-4" />
@@ -396,6 +413,12 @@ export function DashboardPage() {
           )}
         </Card>
       </div>
+
+      <ShareCardModal
+        open={shareOpen}
+        portfolio={portfolioQuery.data ?? null}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }
