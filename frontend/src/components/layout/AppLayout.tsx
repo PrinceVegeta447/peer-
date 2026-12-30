@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { NotificationBell } from "@/components/messaging/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { PeerLoopLogo } from "@/components/ui/logo";
 import { cn, getInitials } from "@/lib/utils";
@@ -139,6 +140,7 @@ export function AppLayout() {
             PeerLoop Student Workspace
           </div>
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <ThemeToggle />
           </div>
         </header>

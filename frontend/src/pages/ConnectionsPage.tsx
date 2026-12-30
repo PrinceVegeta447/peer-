@@ -148,6 +148,9 @@ export function ConnectionsPage() {
                   </div>
                 </div>
                 <div className="flex gap-2">
+                  <Link to={`/messages?peer=${conn.peer.user_id}`}>
+                    <Button size="sm">Message</Button>
+                  </Link>
                   <Link to={`/students/${conn.peer.user_id}`}>
                     <Button variant="outline" size="sm">
                       View Profile

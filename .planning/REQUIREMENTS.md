@@ -38,9 +38,9 @@
 
 ### Phase 5: Real-Time Messaging & Notifications
 
-- [ ] **MSG-01**: 1:1 conversations and messages APIs scoped to accepted connections and conversation participants
-- [ ] **MSG-02**: Supabase Realtime messaging UI with optimistic updates, rollback on failure, read/unread indicators, and empty/error states
-- [ ] **NOTF-01**: In-app notification APIs and live Supabase Realtime bell, unread count, dropdown, and Notifications page
+- [x] **MSG-01**: 1:1 conversations and messages APIs scoped to accepted connections and conversation participants
+- [x] **MSG-02**: Supabase Realtime messaging UI with optimistic updates, rollback on failure, read/unread indicators, and empty/error states
+- [x] **NOTF-01**: In-app notification APIs and live Supabase Realtime bell, unread count, dropdown, and Notifications page
 
 ### Phase 6: Gamification, Reviews & Analytics Dashboard
 
@@ -80,7 +80,7 @@
 | DB-01, PROF-01, PROF-02, SKILL-01 | Phase 2 | Complete |
 | MATCH-01, MATCH-02, DISC-01, CONN-01 | Phase 3 | Complete |
 | SESS-01, SESS-02, SESS-03 | Phase 4 | Complete |
-| MSG-01, MSG-02, NOTF-01 | Phase 5 | Pending |
+| MSG-01, MSG-02, NOTF-01 | Phase 5 | Complete |
 | GAMI-01, REV-01, LEAD-01, DASH-01 | Phase 6 | Pending |
 | SEED-01, TEST-01, TEST-02, SEC-01 | Phase 7 | Pending |
 

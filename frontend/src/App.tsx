@@ -13,7 +13,9 @@ import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { MatchesPage } from "@/pages/MatchesPage";
+import { MessagesPage } from "@/pages/MessagesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+import { NotificationsPage } from "@/pages/NotificationsPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
@@ -79,26 +81,8 @@ export function App() {
               <Route path="/connections" element={<ConnectionsPage />} />
               <Route path="/sessions" element={<SessionsPage />} />
               <Route path="/sessions/:sessionId" element={<SessionDetailPage />} />
-              <Route
-                path="/messages"
-                element={
-                  <WorkspacePlaceholder
-                    title="Messages"
-                    phase="Phase 5"
-                    description="Real-time one-to-one messaging between accepted connections via Supabase Realtime."
-                  />
-                }
-              />
-              <Route
-                path="/notifications"
-                element={
-                  <WorkspacePlaceholder
-                    title="Notifications"
-                    phase="Phase 5"
-                    description="Real-time updates for connection requests, messages, and session activity."
-                  />
-                }
-              />
+              <Route path="/messages" element={<MessagesPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route
                 path="/leaderboard"
                 element={

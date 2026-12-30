@@ -16,6 +16,12 @@ import type {
   PaginatedMatches,
 } from "@/types/matching";
 import type { LearningSessionItem, SessionCreatePayload } from "@/types/session";
+import type {
+  ConversationItem,
+  MessageItem,
+  NotificationItem,
+  NotificationList,
+} from "@/types/messaging";
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
@@ -225,4 +231,39 @@ export const api = {
       `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/cancel`,
       { method: "POST" }
     ),
+
+  // Messaging
+  listConversations: () =>
+    request<ConversationItem[]>(`${API_BASE_URL}/conversations`, { method: "GET" }),
+  openConversationWithPeer: (peerId: string) =>
+    request<ConversationItem>(
+      `${API_BASE_URL}/conversations/with/${encodeURIComponent(peerId)}`,
+      { method: "POST" }
+    ),
+  listMessages: (conversationId: string) =>
+    request<MessageItem[]>(
+      `${API_BASE_URL}/conversations/${encodeURIComponent(conversationId)}/messages`,
+      { method: "GET" }
+    ),
+  sendMessage: (conversationId: string, body: string) =>
+    request<MessageItem>(
+      `${API_BASE_URL}/conversations/${encodeURIComponent(conversationId)}/messages`,
+      {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      }
+    ),
+
+  // Notifications
+  listNotifications: (limit = 50) =>
+    request<NotificationList>(`${API_BASE_URL}/notifications?limit=${limit}`, { method: "GET" }),
+  markNotificationRead: (notificationId: string) =>
+    request<NotificationItem>(
+      `${API_BASE_URL}/notifications/${encodeURIComponent(notificationId)}/read`,
+      { method: "PATCH" }
+    ),
+  markAllNotificationsRead: () =>
+    request<{ updated_count: number }>(`${API_BASE_URL}/notifications/read-all`, {
+      method: "POST",
+    }),
 };
