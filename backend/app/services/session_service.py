@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import logging
-from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -642,6 +641,18 @@ def get_session_room_access(db: Session, current_user_id: UUID, session_id: UUID
     settings = get_settings()
     room_name = _derive_room_name(s.id)
 
+    ice_servers: list[dict] = [
+        {"urls": "stun:stun.l.google.com:19302"},
+        {"urls": "stun:stun1.l.google.com:19302"},
+    ]
+    if settings.TURN_URL.strip():
+        turn_entry: dict = {"urls": settings.TURN_URL.strip()}
+        if settings.TURN_USERNAME.strip():
+            turn_entry["username"] = settings.TURN_USERNAME.strip()
+        if settings.TURN_CREDENTIAL.strip():
+            turn_entry["credential"] = settings.TURN_CREDENTIAL.strip()
+        ice_servers.append(turn_entry)
+
     # Upgrade path: if DAILY_API_KEY is configured, issue private Daily.co token room
     if settings.DAILY_API_KEY.strip():
         try:
@@ -657,6 +668,7 @@ def get_session_room_access(db: Session, current_user_id: UUID, session_id: UUID
                 room_url=room_url,
                 domain="daily.co",
                 token=token,
+                ice_servers=ice_servers,
                 display_name=display_name,
                 scheduled_at=_ensure_utc(s.scheduled_at),
                 duration_minutes=s.duration_minutes,
@@ -666,25 +678,18 @@ def get_session_room_access(db: Session, current_user_id: UUID, session_id: UUID
                 participants=participants_out,
             )
         except Exception as exc:
-            logger.warning("Daily.co room setup failed (%s); falling back to Jitsi.", exc.__class__.__name__)
+            logger.warning("Daily.co room setup failed (%s); falling back to native WebRTC.", exc.__class__.__name__)
 
-    domain = (settings.JITSI_DOMAIN or "meet.jit.si").strip().rstrip("/")
-    encoded_name = quote(display_name)
-    room_url = (
-        f"https://{domain}/{room_name}"
-        f"#config.prejoinPageEnabled=false"
-        f"&config.disableDeepLinking=true"
-        f"&userInfo.displayName=%22{encoded_name}%22"
-    )
     return SessionRoomOut(
         session_id=s.id,
         title=s.title,
         topic=s.topic,
-        provider="jitsi",
+        provider="webrtc",
         room_name=room_name,
-        room_url=room_url,
-        domain=domain,
+        room_url=None,
+        domain=None,
         token=None,
+        ice_servers=ice_servers,
         display_name=display_name,
         scheduled_at=_ensure_utc(s.scheduled_at),
         duration_minutes=s.duration_minutes,

@@ -39,10 +39,13 @@ class Settings(BaseSettings):
     RATE_LIMIT_PER_MINUTE: int = 120
 
     # Embedded Learning Session Rooms
-    # Default uses Jitsi Meet (no API key required). Optional Daily.co upgrades to branded private token rooms.
-    JITSI_DOMAIN: str = "meet.jit.si"
+    # Default uses native PeerLoop WebRTC signaled over Supabase Realtime (no iframe, no extra keys).
+    # Optional DAILY_API_KEY upgrades to Daily.co managed SFU rooms (recommended for large group calls).
     DAILY_API_KEY: str = ""
     ROOM_SECRET: str = ""
+    TURN_URL: str = ""
+    TURN_USERNAME: str = ""
+    TURN_CREDENTIAL: str = ""
 
     @field_validator("CORS_ORIGINS")
     @classmethod

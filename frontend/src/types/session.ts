@@ -70,11 +70,12 @@ export interface SessionRoomInfo {
   session_id: string;
   title: string;
   topic: string;
-  provider: "jitsi" | "daily";
+  provider: "webrtc" | "daily";
   room_name: string;
-  room_url: string;
-  domain: string;
+  room_url: string | null;
+  domain: string | null;
   token: string | null;
+  ice_servers: RTCIceServer[];
   display_name: string;
   scheduled_at: string;
   duration_minutes: number;

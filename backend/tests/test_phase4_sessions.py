@@ -195,13 +195,13 @@ def test_session_room_authorization_and_unguessable_names(client):
     # Non-participant cannot enter room
     assert client.get(f"/api/v1/sessions/{sid1}/room", headers=stranger_h).status_code == 403
 
-    # Host gets embedded Jitsi room with unpredictable name
+    # Host gets native PeerLoop WebRTC room with unpredictable name and STUN servers
     room1 = client.get(f"/api/v1/sessions/{sid1}/room", headers=host_h)
     assert room1.status_code == 200
     r1 = room1.json()["data"]
-    assert r1["provider"] == "jitsi"
+    assert r1["provider"] == "webrtc"
     assert r1["room_name"].startswith("PeerLoop-")
-    assert r1["room_name"] in r1["room_url"]
+    assert len(r1["ice_servers"]) >= 1
 
     # Distinct sessions get distinct room names
     r2 = client.get(f"/api/v1/sessions/{sid2}/room", headers=host_h).json()["data"]

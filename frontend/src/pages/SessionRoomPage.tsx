@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { WebRTCRoomStage } from "@/components/sessions/WebRTCRoomStage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
@@ -144,11 +145,8 @@ export function SessionRoomPage() {
 
   const embedSrc = useMemo(() => {
     const room = roomQuery.data;
-    if (!room) return "";
-    if (room.provider === "daily" && room.token) {
-      return `${room.room_url}?t=${encodeURIComponent(room.token)}`;
-    }
-    return room.room_url;
+    if (!room || room.provider !== "daily" || !room.room_url) return "";
+    return room.token ? `${room.room_url}?t=${encodeURIComponent(room.token)}` : room.room_url;
   }, [roomQuery.data]);
 
   if (roomQuery.isLoading) {
@@ -201,7 +199,9 @@ export function SessionRoomPage() {
             <div className="flex items-center gap-2 text-[11px] text-slate-400">
               <span>{room.topic}</span>
               <span>•</span>
-              <span className="capitalize">In-app {room.provider}</span>
+              <span className="capitalize">
+                {room.provider === "webrtc" ? "Native PeerLoop Video" : "Daily Private Room"}
+              </span>
             </div>
           </div>
         </div>
@@ -247,15 +247,25 @@ export function SessionRoomPage() {
 
       {/* Main Split Studio */}
       <div className={cn("grid min-h-0 flex-1", theaterMode ? "grid-cols-1" : "lg:grid-cols-12")}>
-        {/* Embedded Live Video + Screen Share */}
-        <div className={cn("relative min-h-[360px] bg-black", !theaterMode && "lg:col-span-9")}>
-          <iframe
-            src={embedSrc}
-            title={`PeerLoop Session Room — ${room.title}`}
-            allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; speaker-selection"
-            allowFullScreen
-            className="h-full w-full border-0"
-          />
+        {/* Native PeerLoop WebRTC Stage (default) or Daily.co Managed Room */}
+        <div className={cn("relative min-h-[420px] bg-black", !theaterMode && "lg:col-span-9")}>
+          {room.provider === "daily" && embedSrc ? (
+            <iframe
+              src={embedSrc}
+              title={`PeerLoop Session Room — ${room.title}`}
+              allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; speaker-selection"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          ) : (
+            <WebRTCRoomStage
+              sessionId={room.session_id}
+              displayName={room.display_name}
+              iceServers={room.ice_servers}
+              isHost={room.is_host}
+              onLeave={() => navigate(`/sessions/${room.session_id}`)}
+            />
+          )}
         </div>
 
         {/* Live Notes & Participants Sidebar */}

@@ -127,11 +127,12 @@ class SessionRoomOut(BaseModel):
     session_id: UUID
     title: str
     topic: str
-    provider: Literal["jitsi", "daily"]
+    provider: Literal["webrtc", "daily"]
     room_name: str
-    room_url: str
-    domain: str
+    room_url: str | None = None
+    domain: str | None = None
     token: str | None = None
+    ice_servers: List[dict] = Field(default_factory=list)
     display_name: str
     scheduled_at: datetime
     duration_minutes: int
