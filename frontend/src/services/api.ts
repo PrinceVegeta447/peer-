@@ -1,0 +1,82 @@
+import { supabase } from "@/lib/supabase";
+import type { ApiEnvelope, ApiErrorPayload, AuthUser, HealthStatus } from "@/types/auth";
+
+const API_BASE_URL = (
+  (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
+).replace(/\/$/, "");
+
+const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1$/, "");
+
+export class ApiClientError extends Error {
+  code: string;
+  status: number;
+  details?: ApiErrorPayload["error"]["details"];
+
+  constructor(
+    message: string,
+    status: number,
+    code = "API_ERROR",
+    details?: ApiErrorPayload["error"]["details"]
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function getAccessToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+async function request<T>(
+  url: string,
+  options: RequestInit = {},
+  { requireAuth = true }: { requireAuth?: boolean } = {}
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (requireAuth) {
+    const token = await getAccessToken();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, { ...options, headers });
+  } catch {
+    throw new ApiClientError(
+      "Unable to reach the PeerLoop API server. Confirm the backend is running.",
+      0,
+      "NETWORK_ERROR"
+    );
+  }
+
+  const isJson = response.headers.get("content-type")?.includes("application/json");
+  const payload = isJson ? await response.json() : null;
+
+  if (!response.ok) {
+    const err = (payload as ApiErrorPayload | null)?.error;
+    throw new ApiClientError(
+      err?.message || `Request failed with status ${response.status}`,
+      response.status,
+      err?.code || `HTTP_${response.status}`,
+      err?.details
+    );
+  }
+
+  return (payload as ApiEnvelope<T>).data;
+}
+
+export const api = {
+  health: () => request<HealthStatus>(`${API_ORIGIN}/health`, { method: "GET" }, { requireAuth: false }),
+  me: () => request<AuthUser>(`${API_BASE_URL}/auth/me`, { method: "GET" }),
+};
