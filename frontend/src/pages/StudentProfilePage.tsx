@@ -46,6 +46,12 @@ export function StudentProfilePage() {
     enabled: Boolean(userId),
   });
 
+  const certQuery = useQuery({
+    queryKey: ["teaching-certificate", userId],
+    queryFn: () => api.getTeachingCertificate(userId!),
+    enabled: Boolean(userId),
+  });
+
   const handleConnect = async () => {
     if (!userId) return;
     setBusy(true);
@@ -140,6 +146,12 @@ export function StudentProfilePage() {
                 <Badge variant={s.compatibility_score >= 75 ? "success" : "default"}>
                   {s.compatibility_score}% Match
                 </Badge>
+                {certQuery.data?.reliability_pct !== null &&
+                  certQuery.data?.reliability_pct !== undefined && (
+                    <Badge variant="secondary">
+                      {certQuery.data.reliability_pct}% Reliable
+                    </Badge>
+                  )}
               </div>
               {s.college && (
                 <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--muted-fg)]">

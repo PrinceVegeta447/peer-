@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 
 import { ShareCardModal } from "@/components/profiles/ShareCardModal";
+import { VerifiedCertificateModal } from "@/components/profiles/VerifiedCertificateModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
@@ -28,6 +29,7 @@ import { api } from "@/services/api";
 export function PublicPortfolioPage() {
   const { userId } = useParams<{ userId: string }>();
   const [cardOpen, setCardOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const query = useQuery({
@@ -40,6 +42,13 @@ export function PublicPortfolioPage() {
   const endorsementsQuery = useQuery({
     queryKey: ["user-endorsements", userId],
     queryFn: () => api.getUserEndorsements(userId!),
+    enabled: Boolean(userId),
+    retry: false,
+  });
+
+  const certQuery = useQuery({
+    queryKey: ["teaching-certificate", userId],
+    queryFn: () => api.getTeachingCertificate(userId!),
     enabled: Boolean(userId),
     retry: false,
   });
@@ -107,6 +116,12 @@ export function PublicPortfolioPage() {
                   {p.full_name}
                 </h1>
                 <Badge variant="success">Verified Learner</Badge>
+                {certQuery.data?.reliability_pct !== null &&
+                  certQuery.data?.reliability_pct !== undefined && (
+                    <Badge variant="secondary">
+                      {certQuery.data.reliability_pct}% Reliable
+                    </Badge>
+                  )}
               </div>
               {p.college && (
                 <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--muted-fg)]">
@@ -137,6 +152,10 @@ export function PublicPortfolioPage() {
             <Button variant="outline" size="sm" onClick={handleCopyLink}>
               {copied ? <Check className="h-4 w-4 text-[var(--success)]" /> : <Copy className="h-4 w-4" />}
               {copied ? "Copied" : "Copy Link"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setCertOpen(true)}>
+              <Award className="h-4 w-4" />
+              Certificate
             </Button>
             <Button size="sm" onClick={() => setCardOpen(true)}>
               <Share2 className="h-4 w-4" />
@@ -321,6 +340,11 @@ export function PublicPortfolioPage() {
       </Card>
 
       <ShareCardModal open={cardOpen} portfolio={p} onClose={() => setCardOpen(false)} />
+      <VerifiedCertificateModal
+        open={certOpen}
+        certificate={certQuery.data ?? null}
+        onClose={() => setCertOpen(false)}
+      />
     </div>
   );
 }

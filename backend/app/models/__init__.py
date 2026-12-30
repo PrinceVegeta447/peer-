@@ -26,6 +26,7 @@ from app.models.v3 import (
     StudyCircleMember,
     StudyCirclePost,
 )
+from app.models.v4 import MockInterviewScorecard, SessionSnapshot
 
 __all__ = [
     "User",
@@ -50,4 +51,6 @@ __all__ = [
     "StudyCircle",
     "StudyCircleMember",
     "StudyCirclePost",
+    "SessionSnapshot",
+    "MockInterviewScorecard",
 ]

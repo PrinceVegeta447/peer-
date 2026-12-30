@@ -240,3 +240,22 @@ CREATE POLICY "study_circle_posts_select_visible"
         )
     )
   );
+
+-- 13. PeerLoop v4 Tables (run AFTER `alembic upgrade head` for 0003_v4_snapshots_and_interviews)
+ALTER TABLE public.session_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mock_interview_scorecards ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "session_snapshots_select_participant"
+  ON public.session_snapshots FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.session_participants sp
+      WHERE sp.session_id = session_snapshots.session_id AND sp.user_id = auth.uid()
+    )
+  );
+
+CREATE POLICY "mock_interview_scorecards_select_party"
+  ON public.mock_interview_scorecards FOR SELECT
+  TO authenticated
+  USING (interviewer_id = auth.uid() OR candidate_id = auth.uid());

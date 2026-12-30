@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     TURN_USERNAME: str = ""
     TURN_CREDENTIAL: str = ""
 
+    # Sandboxed Code Execution Runner (Piston-compatible API)
+    CODE_RUNNER_URL: str = "https://emkc.org/api/v2/piston/execute"
+
     @field_validator("CORS_ORIGINS")
     @classmethod
     def normalize_cors(cls, v: str) -> str:

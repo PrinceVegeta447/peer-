@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Award, BarChart3, CheckCircle2, Lock } from "lucide-react";
+import { Award, BarChart3, CheckCircle2, Lock, ShieldCheck } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -14,16 +15,34 @@ import {
 
 import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
 import { StreakGoalCard } from "@/components/dashboard/StreakGoalCard";
+import { VerifiedCertificateModal } from "@/components/profiles/VerifiedCertificateModal";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
 import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
+import { useAuthStore } from "@/stores/authStore";
 
 export function StatisticsPage() {
+  const myUserId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
+  const [certOpen, setCertOpen] = useState(false);
+
   const query = useQuery({
     queryKey: ["dashboard-analytics"],
     queryFn: api.getDashboardAnalytics,
+  });
+
+  const certQuery = useQuery({
+    queryKey: ["teaching-certificate", myUserId],
+    queryFn: () => api.getTeachingCertificate(myUserId),
+    enabled: Boolean(myUserId),
+  });
+
+  const scorecardsQuery = useQuery({
+    queryKey: ["my-scorecards"],
+    queryFn: api.getMyScorecards,
+    enabled: Boolean(myUserId),
   });
 
   if (query.isLoading) {
@@ -69,17 +88,26 @@ export function StatisticsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <Badge variant="secondary" className="mb-2">
-          <BarChart3 className="h-3.5 w-3.5" />
-          Progress Analytics
-        </Badge>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--fg)] sm:text-3xl">
-          My Learning Statistics
-        </h1>
-        <p className="mt-1 text-sm text-[var(--muted-fg)]">
-          Live metrics computed from your completed sessions, XP ledger, and earned achievements.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Badge variant="secondary" className="mb-2">
+            <BarChart3 className="h-3.5 w-3.5" />
+            Progress Analytics
+          </Badge>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--fg)] sm:text-3xl">
+            My Learning Statistics
+          </h1>
+          <p className="mt-1 text-sm text-[var(--muted-fg)]">
+            Live metrics computed from your completed sessions, XP ledger, and earned achievements.
+          </p>
+        </div>
+
+        {certQuery.data && (
+          <Button variant="outline" size="sm" onClick={() => setCertOpen(true)}>
+            <ShieldCheck className="h-4 w-4 text-[var(--primary)]" />
+            View Verified Certificate
+          </Button>
+        )}
       </div>
 
       {/* KPI Cards */}
@@ -203,6 +231,29 @@ export function StatisticsPage() {
         </div>
       </Card>
 
+      {/* Mock Interview Scorecards */}
+      {(scorecardsQuery.data?.length ?? 0) > 0 && (
+        <Card className="space-y-3 p-6">
+          <h2 className="text-base font-semibold text-[var(--fg)]">
+            Mock Interview Scorecards ({scorecardsQuery.data!.length})
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {scorecardsQuery.data!.slice(0, 6).map((sc) => (
+              <div key={sc.id} className="rounded-xl border border-[var(--border)] p-4 text-xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--fg)]">{sc.problem_title}</span>
+                  <Badge variant="success">{sc.overall_score.toFixed(1)} / 5</Badge>
+                </div>
+                <p className="text-[var(--muted-fg)]">
+                  {sc.role_track} · {sc.interviewer_name} → {sc.candidate_name}
+                </p>
+                {sc.strengths && <p className="text-[var(--fg)]/85">+ {sc.strengths}</p>}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Recent XP Ledger */}
       <Card className="space-y-3 p-6">
         <h2 className="text-base font-semibold text-[var(--fg)]">Recent XP Activity</h2>
@@ -224,6 +275,12 @@ export function StatisticsPage() {
           </ul>
         )}
       </Card>
+
+      <VerifiedCertificateModal
+        open={certOpen}
+        certificate={certQuery.data ?? null}
+        onClose={() => setCertOpen(false)}
+      />
     </div>
   );
 }

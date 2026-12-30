@@ -36,6 +36,15 @@ import type {
   EndorsementItem,
   SkillEndorsementCount,
 } from "@/types/v3";
+import type {
+  CodeRunResult,
+  InterviewRecommendation,
+  InterviewScorecard,
+  RunnableLanguage,
+  SessionSnapshotItem,
+  SnapshotKind,
+  TeachingCertificate,
+} from "@/types/v4";
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
@@ -401,4 +410,60 @@ export const api = {
     request<{ deleted: boolean }>(`${API_BASE_URL}/circles/${encodeURIComponent(circleId)}`, {
       method: "DELETE",
     }),
+
+  // v4: Cloud-Saved Session Snapshots
+  getSessionSnapshots: (sessionId: string) =>
+    request<SessionSnapshotItem[]>(
+      `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/snapshots`,
+      { method: "GET" }
+    ),
+  saveSessionSnapshot: (sessionId: string, kind: SnapshotKind, payload_json: string) =>
+    request<SessionSnapshotItem>(
+      `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/snapshots/${kind}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ payload_json }),
+      }
+    ),
+
+  // v4: Sandboxed Code Execution
+  runCode: (payload: { language: RunnableLanguage; code: string; stdin: string }) =>
+    request<CodeRunResult>(`${API_BASE_URL}/code/run`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // v4: Mock Interview Scorecards
+  createScorecard: (payload: {
+    session_id: string;
+    candidate_id: string;
+    role_track: string;
+    problem_title: string;
+    communication: number;
+    problem_solving: number;
+    code_quality: number;
+    technical_depth: number;
+    strengths?: string;
+    improvements?: string;
+    recommendation: InterviewRecommendation;
+  }) =>
+    request<InterviewScorecard>(`${API_BASE_URL}/interviews/scorecards`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getSessionScorecards: (sessionId: string) =>
+    request<InterviewScorecard[]>(
+      `${API_BASE_URL}/interviews/sessions/${encodeURIComponent(sessionId)}/scorecards`,
+      { method: "GET" }
+    ),
+  getMyScorecards: () =>
+    request<InterviewScorecard[]>(`${API_BASE_URL}/interviews/me`, { method: "GET" }),
+
+  // v4: Reliability Score & Verified Teaching Certificate
+  getTeachingCertificate: (userId: string) =>
+    request<TeachingCertificate>(
+      `${API_BASE_URL}/profiles/${encodeURIComponent(userId)}/certificate`,
+      { method: "GET" },
+      { requireAuth: false }
+    ),
 };

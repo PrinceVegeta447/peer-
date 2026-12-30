@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { cn, getInitials } from "@/lib/utils";
+import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
 
 type KanbanColumn = "todo" | "studying" | "done";
@@ -68,19 +69,45 @@ export function SessionKanbanBoard({ sessionId, displayName }: SessionKanbanBoar
   const [dropTarget, setDropTarget] = useState<KanbanColumn | null>(null);
 
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
+  const cloudSaveTimerRef = useRef<number | null>(null);
   const tasksRef = useRef<KanbanTask[]>(tasks);
   tasksRef.current = tasks;
 
   const persist = useCallback(
     (next: KanbanTask[]) => {
+      const sliced = next.slice(-150);
       try {
-        localStorage.setItem(storageKey, JSON.stringify(next.slice(-150)));
+        localStorage.setItem(storageKey, JSON.stringify(sliced));
       } catch {
         // Ignore quota errors
       }
+      if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
+      cloudSaveTimerRef.current = window.setTimeout(() => {
+        api.saveSessionSnapshot(sessionId, "kanban", JSON.stringify(sliced)).catch(() => {});
+      }, 2000);
     },
-    [storageKey]
+    [storageKey, sessionId]
   );
+
+  // Hydrate latest cloud snapshot on mount
+  useEffect(() => {
+    let active = true;
+    api
+      .getSessionSnapshots(sessionId)
+      .then((snaps) => {
+        if (!active) return;
+        const snap = snaps.find((s) => s.kind === "kanban");
+        if (!snap) return;
+        const parsed = JSON.parse(snap.payload_json);
+        if (Array.isArray(parsed) && parsed.length > tasksRef.current.length) {
+          setTasks(parsed as KanbanTask[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
 
   const commitAndBroadcast = useCallback(
     (next: KanbanTask[]) => {

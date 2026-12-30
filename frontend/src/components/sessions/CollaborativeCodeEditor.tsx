@@ -17,18 +17,26 @@ import {
   Code2,
   Copy,
   Download,
+  Loader2,
   Minus,
   Moon,
+  Play,
   Plus,
   RotateCcw,
   Sun,
+  Terminal,
   WrapText,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
+import type { CodeRunResult, RunnableLanguage } from "@/types/v4";
+
+const RUNNABLE_LANGS = new Set<string>(["python", "javascript", "typescript", "cpp", "java"]);
 
 type LanguageId =
   | "python"
@@ -214,6 +222,7 @@ export function CollaborativeCodeEditor({ sessionId, displayName }: Collaborativ
   const viewRef = useRef<EditorView | null>(null);
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
   const broadcastTimerRef = useRef<number | null>(null);
+  const cloudSaveTimerRef = useRef<number | null>(null);
   const peerIndicatorTimerRef = useRef<number | null>(null);
   const updatedAtRef = useRef<number>(0);
 
@@ -255,6 +264,12 @@ export function CollaborativeCodeEditor({ sessionId, displayName }: Collaborativ
   const [copied, setCopied] = useState(false);
   const [remoteEditor, setRemoteEditor] = useState<string | null>(null);
   const [stats, setStats] = useState({ lines: 1, chars: 0, line: 1, col: 1 });
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [stdinText, setStdinText] = useState("");
+  const [running, setRunning] = useState(false);
+  const [runResult, setRunResult] = useState<CodeRunResult | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [cloudSaved, setCloudSaved] = useState(false);
 
   const languageRef = useRef<LanguageId>(language);
   languageRef.current = language;
@@ -269,9 +284,42 @@ export function CollaborativeCodeEditor({ sessionId, displayName }: Collaborativ
       } catch {
         // Ignore quota errors
       }
+      if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
+      cloudSaveTimerRef.current = window.setTimeout(() => {
+        api
+          .saveSessionSnapshot(sessionId, "code", JSON.stringify({ code, language: lang, updatedAt: ts }))
+          .then(() => setCloudSaved(true))
+          .catch(() => setCloudSaved(false));
+      }, 2500);
     },
-    [storageKey]
+    [storageKey, sessionId]
   );
+
+  // Hydrate latest cloud snapshot on mount (cross-device persistence)
+  useEffect(() => {
+    let active = true;
+    api
+      .getSessionSnapshots(sessionId)
+      .then((snaps) => {
+        if (!active) return;
+        const snap = snaps.find((s) => s.kind === "code");
+        if (!snap) return;
+        const parsed = JSON.parse(snap.payload_json) as Partial<StoredEditorState>;
+        if (typeof parsed.code === "string" && (parsed.updatedAt ?? 0) > updatedAtRef.current) {
+          const validLang = getLanguageConfig(String(parsed.language || languageRef.current)).id;
+          setLanguage(validLang);
+          applyRemoteCode(parsed.code, parsed.updatedAt || Date.now());
+          setCloudSaved(true);
+        }
+      })
+      .catch(() => {
+        // Offline or migration pending — silently keep localStorage state
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
 
   const flashRemoteEditor = useCallback((name: string) => {
     setRemoteEditor(name);
@@ -440,6 +488,12 @@ export function CollaborativeCodeEditor({ sessionId, displayName }: Collaborativ
           });
         }
       })
+      .on("broadcast", { event: "code_run_result" }, ({ payload }) => {
+        if (!payload?.result) return;
+        setConsoleOpen(true);
+        setRunError(null);
+        setRunResult(payload.result as CodeRunResult);
+      })
       .on("broadcast", { event: "code_full_sync" }, ({ payload }) => {
         if (typeof payload?.code !== "string") return;
         const ts = typeof payload.updatedAt === "number" ? payload.updatedAt : 0;
@@ -525,7 +579,39 @@ export function CollaborativeCodeEditor({ sessionId, displayName }: Collaborativ
     toast.info(`Reset to ${cfg.label} starter snippet.`);
   };
 
+  const handleRunCode = async () => {
+    if (!RUNNABLE_LANGS.has(language)) {
+      toast.info(`Execution supports Python, JavaScript, TypeScript, C++, and Java.`);
+      return;
+    }
+    const code = viewRef.current?.state.doc.toString() ?? "";
+    if (!code.trim()) return;
+    setConsoleOpen(true);
+    setRunning(true);
+    setRunError(null);
+    try {
+      const result = await api.runCode({
+        language: language as RunnableLanguage,
+        code,
+        stdin: stdinText,
+      });
+      setRunResult(result);
+      channelRef.current?.send({
+        type: "broadcast",
+        event: "code_run_result",
+        payload: { result },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not execute code.";
+      setRunError(msg);
+      toast.error(msg);
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const activeConfig = getLanguageConfig(language);
+  const canRun = RUNNABLE_LANGS.has(language);
 
   return (
     <div className={cn("flex h-full w-full flex-col", darkEditor ? "bg-[#0c101a]" : "bg-white")}>
@@ -640,16 +726,101 @@ export function CollaborativeCodeEditor({ sessionId, displayName }: Collaborativ
             onClick={handleDownload}
             title={`Download .${activeConfig.ext} file`}
             aria-label="Download snippet"
-            className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded-lg bg-white/5 px-2 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span className="hidden md:inline">.{activeConfig.ext}</span>
           </button>
+
+          {canRun && (
+            <button
+              type="button"
+              onClick={handleRunCode}
+              disabled={running}
+              title="Run code in sandbox"
+              aria-label="Run code"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60 cursor-pointer"
+            >
+              {running ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              )}
+              <span>{running ? "Running…" : "Run"}</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* CodeMirror 6 Mount */}
       <div ref={hostRef} className="min-h-0 flex-1 overflow-auto" />
+
+      {/* Collapsible Run Output Console */}
+      {consoleOpen && (
+        <div className="flex max-h-52 shrink-0 flex-col border-t border-white/10 bg-[#090c14] text-xs">
+          <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
+            <div className="flex items-center gap-2 font-semibold text-slate-200">
+              <Terminal className="h-3.5 w-3.5 text-emerald-400" />
+              Output Console
+              {runResult && (
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-0.5 text-[10px]",
+                    runResult.exit_code === 0
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "bg-rose-500/20 text-rose-300"
+                  )}
+                >
+                  exit {runResult.exit_code ?? "?"}
+                  {runResult.runtime_ms ? ` · ${runResult.runtime_ms}ms` : ""}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setConsoleOpen(false)}
+              className="rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+              aria-label="Close console"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="grid min-h-0 flex-1 gap-2 overflow-y-auto p-3 sm:grid-cols-12">
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400">
+                stdin (optional)
+              </label>
+              <textarea
+                rows={3}
+                value={stdinText}
+                onChange={(e) => setStdinText(e.target.value)}
+                placeholder="Input passed to program..."
+                className="w-full resize-none rounded-md border border-white/10 bg-[#111622] p-2 font-mono text-[11px] text-slate-100 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div className="sm:col-span-8">
+              <p className="mb-1 text-[10px] font-semibold uppercase text-slate-400">
+                stdout / stderr
+              </p>
+              <pre className="min-h-[68px] whitespace-pre-wrap break-words rounded-md border border-white/10 bg-[#111622] p-2 font-mono text-[11px] text-slate-100">
+                {running
+                  ? "Executing in sandbox..."
+                  : runError
+                    ? runError
+                    : runResult
+                      ? [
+                          runResult.stdout,
+                          runResult.stderr ? `\n[stderr]\n${runResult.stderr}` : "",
+                          runResult.timed_out ? "\n[Timed out]" : "",
+                        ]
+                          .join("")
+                          .trim() || "(no output)"
+                      : "Click Run to execute your code."}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Status Footer */}
       <div className="flex shrink-0 items-center justify-between border-t border-white/10 bg-[#121620] px-3 py-1 text-[10px] font-medium text-slate-400">
@@ -658,8 +829,17 @@ export function CollaborativeCodeEditor({ sessionId, displayName }: Collaborativ
           <span>
             Ln {stats.line}, Col {stats.col}
           </span>
+          {cloudSaved && <span className="text-emerald-400">Cloud saved</span>}
         </div>
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setConsoleOpen((v) => !v)}
+            className="inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
+          >
+            <Terminal className="h-3 w-3" />
+            Console
+          </button>
           <span>{stats.lines} lines</span>
           <span>{stats.chars} chars</span>
         </div>

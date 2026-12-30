@@ -15,6 +15,7 @@ from app.api.v1.endpoints import (
     sessions,
     skills,
     users,
+    v4,
 )
 
 api_router = APIRouter()
@@ -32,3 +33,4 @@ api_router.include_router(leaderboard.router)
 api_router.include_router(analytics.router)
 api_router.include_router(endorsements.router)
 api_router.include_router(circles.router)
+api_router.include_router(v4.router)

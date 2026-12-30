@@ -17,6 +17,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
 
 type Tool = "pen" | "highlighter" | "eraser" | "line" | "arrow" | "rect" | "circle";
@@ -150,6 +151,7 @@ export function CollaborativeWhiteboard({ sessionId }: CollaborativeWhiteboardPr
   const activeStrokeRef = useRef<BoardStroke | null>(null);
   const remoteLiveRef = useRef<Map<string, BoardStroke>>(new Map());
   const lastBroadcastRef = useRef<number>(0);
+  const cloudSaveTimerRef = useRef<number | null>(null);
 
   const [tool, setTool] = useState<Tool>("pen");
   const [colorIndex, setColorIndex] = useState(0);
@@ -199,14 +201,19 @@ export function CollaborativeWhiteboard({ sessionId }: CollaborativeWhiteboardPr
   }, [bgColor, darkBoard]);
 
   const persist = useCallback(() => {
+    const sliced = strokesRef.current.slice(-300);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(strokesRef.current.slice(-300)));
+      localStorage.setItem(storageKey, JSON.stringify(sliced));
     } catch {
       // Ignore quota errors
     }
-  }, [storageKey]);
+    if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
+    cloudSaveTimerRef.current = window.setTimeout(() => {
+      api.saveSessionSnapshot(sessionId, "whiteboard", JSON.stringify(sliced)).catch(() => {});
+    }, 2500);
+  }, [storageKey, sessionId]);
 
-  // Restore saved strokes
+  // Restore saved strokes (local cache + cloud snapshot)
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
@@ -220,7 +227,26 @@ export function CollaborativeWhiteboard({ sessionId }: CollaborativeWhiteboardPr
     } catch {
       // Ignore corrupt local state
     }
-  }, [storageKey]);
+
+    let active = true;
+    api
+      .getSessionSnapshots(sessionId)
+      .then((snaps) => {
+        if (!active) return;
+        const snap = snaps.find((s) => s.kind === "whiteboard");
+        if (!snap) return;
+        const parsed = JSON.parse(snap.payload_json);
+        if (Array.isArray(parsed) && parsed.length > strokesRef.current.length) {
+          strokesRef.current = parsed;
+          setStrokeCount(parsed.length);
+          renderCanvas();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [storageKey, sessionId, renderCanvas]);
 
   // Keep canvas crisp with ResizeObserver + DPR
   useEffect(() => {

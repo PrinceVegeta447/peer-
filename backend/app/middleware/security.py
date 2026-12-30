@@ -81,6 +81,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if method not in MUTATING_METHODS:
             return None
 
+        # Sandboxed code execution (strictest cap)
+        if method == "POST" and path == "/api/v1/code/run":
+            return ("code_run", min(15, default_limit))
+
         # Stricter cap for abuse-sensitive creation/suggestion endpoints
         if any(path == p or path.startswith(f"{p}/") for p in STRICT_WRITE_PREFIXES):
             return ("strict_write", min(30, default_limit))

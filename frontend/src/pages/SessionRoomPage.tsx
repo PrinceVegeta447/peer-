@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Briefcase,
   CheckCircle2,
   Clock,
   Code2,
@@ -30,6 +31,7 @@ import { toast } from "sonner";
 import { CollaborativeCodeEditor } from "@/components/sessions/CollaborativeCodeEditor";
 import { CollaborativeWhiteboard } from "@/components/sessions/CollaborativeWhiteboard";
 import { InviteMembersModal } from "@/components/sessions/InviteMembersModal";
+import { MockInterviewPanel } from "@/components/sessions/MockInterviewPanel";
 import { SessionKanbanBoard } from "@/components/sessions/SessionKanbanBoard";
 import { WebRTCRoomStage } from "@/components/sessions/WebRTCRoomStage";
 import { Badge } from "@/components/ui/badge";
@@ -95,8 +97,10 @@ export function SessionRoomPage() {
   const userId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
 
   const [theaterMode, setTheaterMode] = useState(false);
-  const [stageView, setStageView] = useState<"video" | "whiteboard" | "code" | "tasks" | "split">("video");
-  const [splitTool, setSplitTool] = useState<"whiteboard" | "code" | "tasks">("code");
+  const [stageView, setStageView] = useState<
+    "video" | "whiteboard" | "code" | "tasks" | "interview" | "split"
+  >("video");
+  const [splitTool, setSplitTool] = useState<"whiteboard" | "code" | "tasks" | "interview">("code");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [notesSynced, setNotesSynced] = useState(false);
@@ -124,6 +128,7 @@ export function SessionRoomPage() {
 
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
   const broadcastTimerRef = useRef<number | null>(null);
+  const notesCloudTimerRef = useRef<number | null>(null);
   const storageKey = sessionId ? `peerloop-room-notes-${sessionId}` : "";
 
   const roomQuery = useQuery({
@@ -134,10 +139,25 @@ export function SessionRoomPage() {
   });
 
   useEffect(() => {
-    if (!storageKey) return;
+    if (!storageKey || !sessionId) return;
     const saved = localStorage.getItem(storageKey);
     if (saved) setNotes(saved);
-  }, [storageKey]);
+
+    api
+      .getSessionSnapshots(sessionId)
+      .then((snaps) => {
+        const noteSnap = snaps.find((s) => s.kind === "notes");
+        if (!noteSnap) return;
+        const parsed = JSON.parse(noteSnap.payload_json) as { text?: string };
+        if (typeof parsed.text === "string" && parsed.text.length > (saved?.length ?? 0)) {
+          setNotes(parsed.text);
+          localStorage.setItem(storageKey, parsed.text);
+        }
+      })
+      .catch(() => {
+        // Offline or migration pending
+      });
+  }, [storageKey, sessionId]);
 
   // Live session elapsed timer
   useEffect(() => {
@@ -250,6 +270,13 @@ export function SessionRoomPage() {
         payload: { text: value },
       });
     }, 220);
+
+    if (sessionId) {
+      if (notesCloudTimerRef.current) window.clearTimeout(notesCloudTimerRef.current);
+      notesCloudTimerRef.current = window.setTimeout(() => {
+        api.saveSessionSnapshot(sessionId, "notes", JSON.stringify({ text: value })).catch(() => {});
+      }, 2500);
+    }
   };
 
   const resetFocusStats = () => {
@@ -414,6 +441,7 @@ export function SessionRoomPage() {
                 { id: "whiteboard", label: "Board", icon: PenTool },
                 { id: "code", label: "Code", icon: Code2 },
                 { id: "tasks", label: "Tasks", icon: KanbanSquare },
+                { id: "interview", label: "Interview", icon: Briefcase },
                 { id: "split", label: "Split", icon: Columns2 },
               ] as const
             ).map(({ id, label, icon: Icon }) => (
@@ -421,7 +449,9 @@ export function SessionRoomPage() {
                 key={id}
                 type="button"
                 onClick={() => {
-                  if (id === "whiteboard" || id === "code" || id === "tasks") setSplitTool(id);
+                  if (id === "whiteboard" || id === "code" || id === "tasks" || id === "interview") {
+                    setSplitTool(id);
+                  }
                   setStageView(id);
                 }}
                 title={
@@ -431,9 +461,11 @@ export function SessionRoomPage() {
                       ? "Collaborative code editor"
                       : id === "tasks"
                         ? "Study task board"
-                        : id === "split"
-                          ? "Split view (tool + video)"
-                          : "Video view"
+                        : id === "interview"
+                          ? "Mock interview mode"
+                          : id === "split"
+                            ? "Split view (tool + video)"
+                            : "Video view"
                 }
                 aria-pressed={stageView === id}
                 className={cn(
@@ -583,11 +615,34 @@ export function SessionRoomPage() {
             <SessionKanbanBoard sessionId={room.session_id} displayName={room.display_name} />
           </div>
 
+          {/* Mock Interview Mode Pane */}
+          <div
+            className={cn(
+              "min-h-0 min-w-0",
+              !(stageView === "interview" || (stageView === "split" && splitTool === "interview")) &&
+                "hidden",
+              stageView === "interview" && "flex-1",
+              stageView === "split" &&
+                splitTool === "interview" &&
+                "flex-1 border-b border-white/10 md:border-b-0 md:border-r"
+            )}
+          >
+            <MockInterviewPanel
+              sessionId={room.session_id}
+              currentUserId={userId}
+              participants={room.participants}
+            />
+          </div>
+
           {/* Video Stage Pane (kept mounted when hidden so live audio/video call continues uninterrupted) */}
           <div
             className={cn(
               "relative min-h-0 min-w-0",
-              (stageView === "whiteboard" || stageView === "code" || stageView === "tasks") && "hidden",
+              (stageView === "whiteboard" ||
+                stageView === "code" ||
+                stageView === "tasks" ||
+                stageView === "interview") &&
+                "hidden",
               stageView === "video" && "flex-1",
               stageView === "split" && "h-64 shrink-0 md:h-auto md:w-[300px] xl:w-[340px]"
             )}
