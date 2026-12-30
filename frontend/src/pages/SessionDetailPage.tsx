@@ -20,11 +20,17 @@ import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
 import { getInitials } from "@/lib/utils";
 import { api } from "@/services/api";
+import { useAuthStore } from "@/stores/authStore";
 
 export function SessionDetailPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const queryClient = useQueryClient();
+  const currentUserId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
   const [busy, setBusy] = useState(false);
+  const [revieweeId, setRevieweeId] = useState("");
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const query = useQuery({
     queryKey: ["session-detail", sessionId],
@@ -290,6 +296,93 @@ export function SessionDetailPage() {
           </Card>
         )}
       </div>
+
+      {/* Post-session Peer Review */}
+      {s.is_participant && s.status === "completed" && s.participants.filter((p) => p.user_id !== currentUserId).length > 0 && (
+        <Card className="space-y-4 p-6">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--fg)]">Leave a Partner Review</h2>
+            <p className="text-xs text-[var(--muted-fg)]">
+              Ratings of 4–5 stars award your learning partner +20 XP (server-verified once per
+              session).
+            </p>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const target =
+                revieweeId || s.participants.find((p) => p.user_id !== currentUserId)?.user_id;
+              if (!target || !sessionId) return;
+              setSubmittingReview(true);
+              try {
+                await api.submitReview({
+                  session_id: sessionId,
+                  reviewee_id: target,
+                  rating,
+                  comment: comment.trim() || undefined,
+                });
+                toast.success("Review submitted! Thank you for the feedback.");
+                setComment("");
+                queryClient.invalidateQueries({ queryKey: ["user-reviews", target] });
+                queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Could not submit review.");
+              } finally {
+                setSubmittingReview(false);
+              }
+            }}
+            className="grid gap-4 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-[var(--fg)]">Partner</label>
+              <select
+                value={
+                  revieweeId || s.participants.find((p) => p.user_id !== currentUserId)?.user_id || ""
+                }
+                onChange={(e) => setRevieweeId(e.target.value)}
+                className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--fg)]"
+              >
+                {s.participants
+                  .filter((p) => p.user_id !== currentUserId)
+                  .map((p) => (
+                    <option key={p.user_id} value={p.user_id}>
+                      {p.full_name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-[var(--fg)]">Rating (1–5)</label>
+              <select
+                value={rating}
+                onChange={(e) => setRating(Number(e.target.value))}
+                className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--fg)]"
+              >
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <option key={n} value={n}>
+                    {n} star{n > 1 ? "s" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-xs font-medium text-[var(--fg)]">Feedback (optional)</label>
+              <textarea
+                rows={2}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Share what went well during this learning session..."
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm text-[var(--fg)]"
+              />
+            </div>
+            <div className="sm:col-span-2 flex justify-end">
+              <Button type="submit" size="sm" isLoading={submittingReview}>
+                Submit Review
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
     </div>
   );
 }

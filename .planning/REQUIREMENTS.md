@@ -44,10 +44,10 @@
 
 ### Phase 6: Gamification, Reviews & Analytics Dashboard
 
-- [ ] **GAMI-01**: Server-validated XP transactions (`+50` complete, `+30` host, `+20` positive review, `+20` complete profile), duplicate prevention, and achievements
-- [ ] **REV-01**: Post-session 1–5 ratings and reviews with participant/completion checks, duplicate prevention, and server-side average rating
-- [ ] **LEAD-01**: XP Leaderboard API and page
-- [ ] **DASH-01**: Personalized Dashboard & My Learning Statistics page using real user data and Recharts visualizations
+- [x] **GAMI-01**: Server-validated XP transactions (`+50` complete, `+30` host, `+20` positive review, `+20` complete profile), duplicate prevention, and achievements
+- [x] **REV-01**: Post-session 1–5 ratings and reviews with participant/completion checks, duplicate prevention, and server-side average rating
+- [x] **LEAD-01**: XP Leaderboard API and page
+- [x] **DASH-01**: Personalized Dashboard & My Learning Statistics page using real user data and Recharts visualizations
 
 ### Phase 7: Testing, Security, Seed Data & Deployment Readiness
 
@@ -81,7 +81,7 @@
 | MATCH-01, MATCH-02, DISC-01, CONN-01 | Phase 3 | Complete |
 | SESS-01, SESS-02, SESS-03 | Phase 4 | Complete |
 | MSG-01, MSG-02, NOTF-01 | Phase 5 | Complete |
-| GAMI-01, REV-01, LEAD-01, DASH-01 | Phase 6 | Pending |
+| GAMI-01, REV-01, LEAD-01, DASH-01 | Phase 6 | Complete |
 | SEED-01, TEST-01, TEST-02, SEC-01 | Phase 7 | Pending |
 
 **Coverage:**

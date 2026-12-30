@@ -207,10 +207,13 @@ def test_connection_lifecycle_authorization_and_notifications(env):
     matches = client.get("/api/v1/matches?exclude_connected=true", headers=alice_h).json()["data"]["items"]
     assert all(m["user_id"] != bob_id for m in matches)
 
-    # Notifications were created for both events
+    # Notifications were created for connection request, acceptance, and First Connection achievements
     with SessionLocal() as db:
         notes = db.scalars(select(Notification)).all()
-        assert len(notes) == 2
+        types = [n.type.value for n in notes]
+        assert "connection_request" in types
+        assert "connection_accepted" in types
+        assert types.count("achievement_unlocked") == 2
 
     # Remove connection
     rem = client.delete(f"/api/v1/connections/{conn_id}", headers=alice_h)

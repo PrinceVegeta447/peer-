@@ -242,6 +242,11 @@ def act_on_connection_request(
         req.responded_at = now
 
     db.commit()
+    if payload.action == "accept":
+        from app.services.gamification_service import evaluate_and_unlock_achievements
+        evaluate_and_unlock_achievements(db, req.sender_id)
+        evaluate_and_unlock_achievements(db, req.recipient_id)
+        db.commit()
     db.refresh(req)
 
     peer_id = req.sender_id if current_user_id == req.recipient_id else req.recipient_id

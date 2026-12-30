@@ -3,29 +3,40 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   Award,
+  Bell,
   BookOpen,
-  CheckCircle2,
+  Calendar,
   Clock,
-  ServerCrash,
+  MessageSquare,
   Settings,
-  ShieldCheck,
   Sparkles,
-  XCircle,
+  Users,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { ProfileCompletionBar } from "@/components/profiles/ProfileCompletionBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
+import { getInitials } from "@/lib/utils";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
 
 export function DashboardPage() {
   const { profile, supabaseUser } = useAuthStore();
 
-  const healthQuery = useQuery({
-    queryKey: ["api-health"],
-    queryFn: api.health,
+  const analyticsQuery = useQuery({
+    queryKey: ["dashboard-analytics"],
+    queryFn: api.getDashboardAnalytics,
+    retry: false,
   });
 
   const profileQuery = useQuery({
@@ -35,6 +46,7 @@ export function DashboardPage() {
   });
 
   const student = profileQuery.data;
+  const analytics = analyticsQuery.data;
   const displayName =
     student?.full_name ||
     profile?.full_name ||
@@ -44,28 +56,34 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* Top Greeting & Quick Actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Badge className="mb-2">Student Dashboard</Badge>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--fg)] sm:text-3xl">
-            Welcome, {displayName}
+            Welcome back, {displayName}
           </h1>
           <p className="mt-1 text-sm text-[var(--muted-fg)]">
-            Track your profile readiness, teaching & learning skills, and live API health.
+            Your real-time overview of matches, sessions, messages, and learning progress.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link to="/settings">
-            <Button variant="outline" size="sm">
-              <Settings className="h-4 w-4" />
-              Edit Profile
-            </Button>
-          </Link>
-          <Link to="/onboarding">
+          <Link to="/matches">
             <Button size="sm">
               <Sparkles className="h-4 w-4" />
-              {student?.onboarding_completed ? "Review Setup" : "Complete Onboarding"}
+              Find Partners
+            </Button>
+          </Link>
+          <Link to="/sessions">
+            <Button variant="outline" size="sm">
+              <Calendar className="h-4 w-4" />
+              Sessions
+            </Button>
+          </Link>
+          <Link to="/settings">
+            <Button variant="ghost" size="sm">
+              <Settings className="h-4 w-4" />
             </Button>
           </Link>
         </div>
@@ -74,32 +92,44 @@ export function DashboardPage() {
       {/* Real Stats Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-5">
-          <p className="text-xs font-medium text-[var(--muted-fg)]">Profile Completion</p>
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+            <Clock className="h-3.5 w-3.5 text-[var(--primary)]" />
+            Learning Hours
+          </p>
           <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
-            {student ? `${student.completion_percentage}%` : "—"}
+            {analytics ? `${analytics.total_learning_hours}h` : "—"}
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-xs font-medium text-[var(--muted-fg)]">Total XP</p>
-          <p className="mt-2 inline-flex items-center gap-1.5 text-2xl font-bold text-[var(--fg)]">
-            <Award className="h-5 w-5 text-[var(--primary)]" />
-            {student ? student.total_xp : "—"}
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+            <Calendar className="h-3.5 w-3.5 text-[var(--primary)]" />
+            Sessions Completed
+          </p>
+          <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
+            {analytics ? analytics.sessions_completed : "—"}
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-xs font-medium text-[var(--muted-fg)]">Sessions Completed</p>
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+            <Users className="h-3.5 w-3.5 text-[var(--primary)]" />
+            Connections
+          </p>
           <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
-            {student ? student.sessions_completed : "—"}
+            {analytics ? analytics.connections_count : "—"}
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-xs font-medium text-[var(--muted-fg)]">Learning Hours</p>
-          <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
-            {student ? (student.total_learning_minutes / 60).toFixed(1) : "—"}
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+            <Award className="h-3.5 w-3.5 text-[var(--primary)]" />
+            XP Earned
+          </p>
+          <p className="mt-2 text-2xl font-bold text-[var(--primary)]">
+            {analytics ? `${analytics.total_xp} XP` : "—"}
           </p>
         </Card>
       </div>
 
+      {/* Profile completion callout */}
       {student && student.completion_percentage < 100 && (
         <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex-1">
@@ -114,22 +144,196 @@ export function DashboardPage() {
         </Card>
       )}
 
+      {/* Activity Chart & Recommended Partners */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <Card className="p-6 lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--fg)]">Learning Activity (8 Weeks)</h2>
+            <Link to="/statistics" className="text-xs font-medium text-[var(--primary)] hover:underline">
+              Full stats
+            </Link>
+          </div>
+          {analyticsQuery.isLoading ? (
+            <Skeleton className="h-56 w-full rounded-xl" />
+          ) : analytics ? (
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={analytics.weekly_activity}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
+                  <XAxis dataKey="week_label" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} allowDecimals />
+                  <Tooltip />
+                  <Area
+                    type="monotone"
+                    dataKey="hours"
+                    stroke="#4f46e5"
+                    fill="#6366f1"
+                    fillOpacity={0.18}
+                    strokeWidth={2}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="py-12 text-center text-xs text-[var(--muted-fg)]">
+              Connect PostgreSQL to visualize your real learning activity.
+            </p>
+          )}
+        </Card>
+
+        <Card className="space-y-4 p-6 lg:col-span-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--fg)]">Recommended Partners</h2>
+            <Link to="/matches" className="text-xs font-medium text-[var(--primary)] hover:underline">
+              See all
+            </Link>
+          </div>
+          {analyticsQuery.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-14 rounded-xl" />
+              <Skeleton className="h-14 rounded-xl" />
+            </div>
+          ) : analytics && analytics.recommended_partners.length > 0 ? (
+            <ul className="space-y-2.5">
+              {analytics.recommended_partners.map((m) => (
+                <li
+                  key={m.user_id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] p-3"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--primary)]">
+                      {getInitials(m.full_name)}
+                    </div>
+                    <div className="min-w-0">
+                      <Link
+                        to={`/students/${m.user_id}`}
+                        className="block truncate text-sm font-semibold text-[var(--fg)] hover:text-[var(--primary)]"
+                      >
+                        {m.full_name}
+                      </Link>
+                      <p className="truncate text-[11px] text-[var(--muted-fg)]">
+                        {m.match_reasons[0] || m.college || "Compatible peer"}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="success" className="shrink-0">
+                    {m.compatibility_score}%
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-center text-xs text-[var(--muted-fg)]">
+              Add teaching & learning skills to receive tailored partner recommendations.
+            </p>
+          )}
+        </Card>
+      </div>
+
+      {/* Upcoming Sessions, Recent Messages & Skills */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--fg)]">
+              <Calendar className="h-4 w-4 text-[var(--primary)]" />
+              Upcoming Sessions
+            </h2>
+            <Link to="/sessions" className="text-xs font-medium text-[var(--primary)] hover:underline">
+              View all
+            </Link>
+          </div>
+          {analytics && analytics.upcoming_sessions.length > 0 ? (
+            <ul className="space-y-2 text-xs">
+              {analytics.upcoming_sessions.map((s) => (
+                <li key={s.id} className="rounded-lg border border-[var(--border)] p-2.5">
+                  <Link
+                    to={`/sessions/${s.id}`}
+                    className="font-semibold text-[var(--fg)] hover:text-[var(--primary)]"
+                  >
+                    {s.title}
+                  </Link>
+                  <p className="mt-0.5 text-[var(--muted-fg)]">
+                    {new Date(s.scheduled_at).toLocaleString()} · {s.duration_minutes}m
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-4 text-xs text-[var(--muted-fg)]">No upcoming sessions scheduled.</p>
+          )}
+        </Card>
+
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--fg)]">
+              <MessageSquare className="h-4 w-4 text-[var(--primary)]" />
+              Recent Messages
+            </h2>
+            <Link to="/messages" className="text-xs font-medium text-[var(--primary)] hover:underline">
+              Inbox
+            </Link>
+          </div>
+          {analytics && analytics.recent_messages.length > 0 ? (
+            <ul className="space-y-2 text-xs">
+              {analytics.recent_messages.map((c) => (
+                <li key={c.id} className="rounded-lg border border-[var(--border)] p-2.5">
+                  <Link
+                    to={`/messages?c=${c.id}`}
+                    className="flex items-center justify-between font-semibold text-[var(--fg)] hover:text-[var(--primary)]"
+                  >
+                    <span>{c.peer.full_name}</span>
+                    {c.unread_count > 0 && <Badge>{c.unread_count}</Badge>}
+                  </Link>
+                  <p className="mt-0.5 truncate text-[var(--muted-fg)]">
+                    {c.last_message_preview || "Open conversation"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-4 text-xs text-[var(--muted-fg)]">No recent messages yet.</p>
+          )}
+        </Card>
+
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--fg)]">
+              <Bell className="h-4 w-4 text-[var(--primary)]" />
+              Recent Notifications
+            </h2>
+            <Link to="/notifications" className="text-xs font-medium text-[var(--primary)] hover:underline">
+              All
+            </Link>
+          </div>
+          {analytics && analytics.recent_notifications.length > 0 ? (
+            <ul className="space-y-2 text-xs">
+              {analytics.recent_notifications.slice(0, 4).map((n) => (
+                <li key={n.id} className="rounded-lg border border-[var(--border)] p-2.5">
+                  <p className="font-semibold text-[var(--fg)]">{n.title}</p>
+                  <p className="mt-0.5 line-clamp-1 text-[var(--muted-fg)]">{n.body}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-4 text-xs text-[var(--muted-fg)]">No notifications yet.</p>
+          )}
+        </Card>
+      </div>
+
       {/* Skills Teaching & Learning */}
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="space-y-3 p-6">
+        <Card className="space-y-3 p-5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--fg)]">
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--fg)]">
               <BookOpen className="h-4 w-4 text-[var(--primary)]" />
               Skills You’re Teaching
-            </div>
+            </h2>
             <Link to="/settings" className="text-xs font-medium text-[var(--primary)] hover:underline">
               Manage
             </Link>
           </div>
-          {profileQuery.isLoading ? (
-            <Skeleton className="h-8 w-48" />
-          ) : student && student.teach_skills.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
+          {student && student.teach_skills.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
               {student.teach_skills.map((skill) => (
                 <Badge key={skill.skill_id}>
                   {skill.name} · {skill.proficiency_level}
@@ -137,27 +341,22 @@ export function DashboardPage() {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[var(--muted-fg)]">
-              No teaching skills added yet. Add skills in Settings or Onboarding to unlock reciprocal
-              matching.
-            </p>
+            <p className="text-xs text-[var(--muted-fg)]">No teaching skills added yet.</p>
           )}
         </Card>
 
-        <Card className="space-y-3 p-6">
+        <Card className="space-y-3 p-5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--fg)]">
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--fg)]">
               <Sparkles className="h-4 w-4 text-[var(--accent)]" />
               Skills You’re Learning
-            </div>
+            </h2>
             <Link to="/settings" className="text-xs font-medium text-[var(--primary)] hover:underline">
               Manage
             </Link>
           </div>
-          {profileQuery.isLoading ? (
-            <Skeleton className="h-8 w-48" />
-          ) : student && student.learn_skills.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
+          {student && student.learn_skills.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
               {student.learn_skills.map((skill) => (
                 <Badge key={skill.skill_id} variant="outline">
                   {skill.name}
@@ -165,98 +364,7 @@ export function DashboardPage() {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[var(--muted-fg)]">
-              No learning goals selected yet. Pick skills you want to learn so PeerLoop can match
-              you with mentors and study buddies.
-            </p>
-          )}
-        </Card>
-      </div>
-
-      {/* System & Auth Status */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="space-y-3 p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--fg)]">
-            <ShieldCheck className="h-4 w-4 text-[var(--primary)]" />
-            Verified Account Status
-          </div>
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted-fg)]">Email</dt>
-              <dd className="truncate font-medium text-[var(--fg)]">
-                {student?.email || profile?.email || supabaseUser?.email || "—"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted-fg)]">Backend JWT Check</dt>
-              <dd>
-                {profile || student ? (
-                  <Badge variant="success">Verified</Badge>
-                ) : (
-                  <Badge variant="warning">Pending backend config</Badge>
-                )}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted-fg)]">Onboarding</dt>
-              <dd>
-                <Badge variant={student?.onboarding_completed ? "success" : "secondary"}>
-                  {student?.onboarding_completed ? "Complete" : "Incomplete"}
-                </Badge>
-              </dd>
-            </div>
-          </dl>
-        </Card>
-
-        <Card className="space-y-3 p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--fg)]">
-            <Clock className="h-4 w-4 text-[var(--primary)]" />
-            Live Backend Health
-          </div>
-          {healthQuery.isLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-5 w-52" />
-            </div>
-          ) : healthQuery.isError || !healthQuery.data ? (
-            <div className="flex items-center gap-2 text-xs text-[var(--destructive)]">
-              <ServerCrash className="h-4 w-4 shrink-0" />
-              Backend API unreachable. Start FastAPI on port 8000 to verify live connectivity.
-            </div>
-          ) : (
-            <dl className="space-y-2 text-sm">
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--muted-fg)]">API Status</dt>
-                <dd className="inline-flex items-center gap-1.5 font-medium text-[var(--fg)]">
-                  <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
-                  {healthQuery.data.status} (v{healthQuery.data.version})
-                </dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--muted-fg)]">Database</dt>
-                <dd>
-                  <Badge variant={healthQuery.data.database === "connected" ? "success" : "warning"}>
-                    {healthQuery.data.database}
-                  </Badge>
-                </dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--muted-fg)]">JWT Verification</dt>
-                <dd className="inline-flex items-center gap-1 text-xs font-medium">
-                  {healthQuery.data.auth_verification_configured ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
-                      Configured
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="h-3.5 w-3.5 text-amber-500" />
-                      Not configured
-                    </>
-                  )}
-                </dd>
-              </div>
-            </dl>
+            <p className="text-xs text-[var(--muted-fg)]">No learning goals selected yet.</p>
           )}
         </Card>
       </div>

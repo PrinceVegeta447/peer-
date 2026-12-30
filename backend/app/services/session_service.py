@@ -511,6 +511,10 @@ def complete_session(db: Session, current_user_id: UUID, session_id: UUID) -> Se
             )
 
     db.commit()
+    from app.services.gamification_service import evaluate_and_unlock_achievements
+    for uid in member_ids:
+        evaluate_and_unlock_achievements(db, uid)
+    db.commit()
     return get_session_detail(db, current_user_id, session_id)
 
 

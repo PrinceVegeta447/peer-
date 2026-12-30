@@ -11,6 +11,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { ExplorePage } from "@/pages/ExplorePage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
+import { LeaderboardPage } from "@/pages/LeaderboardPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { MatchesPage } from "@/pages/MatchesPage";
 import { MessagesPage } from "@/pages/MessagesPage";
@@ -22,8 +23,8 @@ import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { SessionDetailPage } from "@/pages/SessionDetailPage";
 import { SessionsPage } from "@/pages/SessionsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { StatisticsPage } from "@/pages/StatisticsPage";
 import { StudentProfilePage } from "@/pages/StudentProfilePage";
-import { WorkspacePlaceholder } from "@/pages/WorkspacePlaceholder";
 import { ProtectedRoute, PublicOnlyRoute } from "@/routes/Guards";
 import { useAuthStore } from "@/stores/authStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -83,26 +84,8 @@ export function App() {
               <Route path="/sessions/:sessionId" element={<SessionDetailPage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
-              <Route
-                path="/leaderboard"
-                element={
-                  <WorkspacePlaceholder
-                    title="Community Leaderboard"
-                    phase="Phase 6"
-                    description="Rankings driven by server-validated XP earned through teaching and learning."
-                  />
-                }
-              />
-              <Route
-                path="/statistics"
-                element={
-                  <WorkspacePlaceholder
-                    title="My Learning Statistics"
-                    phase="Phase 6"
-                    description="Interactive Recharts analytics for learning hours, sessions, and streak progress."
-                  />
-                }
-              />
+              <Route path="/leaderboard" element={<LeaderboardPage />} />
+              <Route path="/statistics" element={<StatisticsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
           </Route>

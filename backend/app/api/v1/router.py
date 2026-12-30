@@ -1,12 +1,15 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    analytics,
     auth,
     connections,
+    leaderboard,
     matches,
     messaging,
     notifications,
     profiles,
+    reviews,
     sessions,
     skills,
     users,
@@ -22,3 +25,6 @@ api_router.include_router(connections.router)
 api_router.include_router(sessions.router)
 api_router.include_router(messaging.router)
 api_router.include_router(notifications.router)
+api_router.include_router(reviews.router)
+api_router.include_router(leaderboard.router)
+api_router.include_router(analytics.router)

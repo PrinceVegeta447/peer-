@@ -33,6 +33,12 @@ export function StudentProfilePage() {
     enabled: Boolean(userId),
   });
 
+  const reviewsQuery = useQuery({
+    queryKey: ["user-reviews", userId],
+    queryFn: () => api.getUserReviews(userId!),
+    enabled: Boolean(userId),
+  });
+
   const handleConnect = async () => {
     if (!userId) return;
     setBusy(true);
@@ -282,6 +288,44 @@ export function StudentProfilePage() {
           </div>
         </Card>
       </div>
+
+      {/* Reviews & Ratings */}
+      <Card className="space-y-4 p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-[var(--fg)]">
+            Reviews & Ratings ({reviewsQuery.data?.review_count ?? s.review_count})
+          </h2>
+          {(reviewsQuery.data?.review_count ?? 0) > 0 && (
+            <Badge variant="warning">
+              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+              {reviewsQuery.data!.avg_rating.toFixed(1)} / 5
+            </Badge>
+          )}
+        </div>
+        {!reviewsQuery.data || reviewsQuery.data.items.length === 0 ? (
+          <p className="text-xs text-[var(--muted-fg)]">No peer reviews submitted yet.</p>
+        ) : (
+          <ul className="space-y-3">
+            {reviewsQuery.data.items.map((rev) => (
+              <li key={rev.id} className="rounded-xl border border-[var(--border)] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-[var(--fg)]">{rev.reviewer_name}</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    {rev.rating}/5
+                  </span>
+                </div>
+                {rev.comment && (
+                  <p className="mt-1.5 text-sm text-[var(--fg)]/85">{rev.comment}</p>
+                )}
+                <p className="mt-1.5 text-[11px] text-[var(--muted-fg)]">
+                  {new Date(rev.created_at).toLocaleDateString()}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

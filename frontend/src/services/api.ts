@@ -22,6 +22,12 @@ import type {
   NotificationItem,
   NotificationList,
 } from "@/types/messaging";
+import type {
+  DashboardAnalytics,
+  LeaderboardEntry,
+  ReviewItem,
+  UserReviews,
+} from "@/types/gamification";
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
@@ -265,5 +271,29 @@ export const api = {
   markAllNotificationsRead: () =>
     request<{ updated_count: number }>(`${API_BASE_URL}/notifications/read-all`, {
       method: "POST",
+    }),
+
+  // Reviews, Leaderboard & Analytics
+  submitReview: (payload: {
+    session_id: string;
+    reviewee_id: string;
+    rating: number;
+    comment?: string;
+  }) =>
+    request<ReviewItem>(`${API_BASE_URL}/reviews`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getUserReviews: (userId: string) =>
+    request<UserReviews>(`${API_BASE_URL}/reviews/${encodeURIComponent(userId)}`, {
+      method: "GET",
+    }),
+  getLeaderboard: (limit = 25) =>
+    request<LeaderboardEntry[]>(`${API_BASE_URL}/leaderboard?limit=${limit}`, {
+      method: "GET",
+    }),
+  getDashboardAnalytics: () =>
+    request<DashboardAnalytics>(`${API_BASE_URL}/analytics/dashboard`, {
+      method: "GET",
     }),
 };
