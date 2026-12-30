@@ -72,6 +72,14 @@ class ActivityPointOut(BaseModel):
     sessions: int
 
 
+class DailyActivityPointOut(BaseModel):
+    date: str
+    minutes: int
+    sessions: int
+    xp: int
+    level: int
+
+
 class XPBreakdownItemOut(BaseModel):
     reason: str
     amount: int
@@ -86,6 +94,12 @@ class DashboardAnalyticsOut(BaseModel):
     avg_rating: float
     review_count: int
     weekly_goal_hours: int
+    weekly_goal_completed_hours: float
+    weekly_goal_progress_pct: int
+    current_streak_days: int
+    longest_streak_days: int
+    active_days_last_30: int
+    daily_activity: List[DailyActivityPointOut]
     weekly_activity: List[ActivityPointOut]
     xp_breakdown: List[XPBreakdownItemOut]
     achievements: List[AchievementOut]

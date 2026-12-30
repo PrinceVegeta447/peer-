@@ -12,6 +12,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
+import { StreakGoalCard } from "@/components/dashboard/StreakGoalCard";
 import { Badge } from "@/components/ui/badge";
 import { Card, Skeleton } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -77,6 +79,23 @@ export function StatisticsPage() {
           <p className="text-xs font-medium text-[var(--muted-fg)]">Total XP</p>
           <p className="mt-2 text-2xl font-bold text-[var(--primary)]">{d.total_xp} XP</p>
         </Card>
+      </div>
+
+      {/* Study Streak, Weekly Goal & 12-Week Activity Heatmap */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-4">
+          <StreakGoalCard
+            currentStreak={d.current_streak_days}
+            longestStreak={d.longest_streak_days}
+            activeDaysLast30={d.active_days_last_30}
+            weeklyGoalHours={d.weekly_goal_hours}
+            weeklyCompletedHours={d.weekly_goal_completed_hours}
+            weeklyProgressPct={d.weekly_goal_progress_pct}
+          />
+        </div>
+        <div className="lg:col-span-8">
+          <ActivityHeatmap data={d.daily_activity} />
+        </div>
       </div>
 
       {/* Charts */}

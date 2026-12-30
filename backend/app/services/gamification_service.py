@@ -14,6 +14,7 @@ from app.models.user import Profile, User
 from app.schemas.gamification import (
     AchievementOut,
     ActivityPointOut,
+    DailyActivityPointOut,
     DashboardAnalyticsOut,
     LeaderboardEntryOut,
     ReviewCreateIn,
@@ -416,6 +417,89 @@ def get_dashboard_analytics(db: Session, user_id: UUID) -> DashboardAnalyticsOut
         .order_by(XPTransaction.created_at.desc())
     ).all()
 
+    # Daily activity heatmap (last 84 days / 12 weeks) & real study streaks
+    today = now.date()
+    daily_stats: dict = {}
+
+    for s in completed_sessions:
+        s_dt = (
+            s.scheduled_at.replace(tzinfo=timezone.utc)
+            if s.scheduled_at.tzinfo is None
+            else s.scheduled_at.astimezone(timezone.utc)
+        )
+        d = s_dt.date()
+        bucket = daily_stats.setdefault(d, {"minutes": 0, "sessions": 0, "xp": 0})
+        bucket["minutes"] += s.duration_minutes
+        bucket["sessions"] += 1
+
+    for tx in xp_rows:
+        t_dt = (
+            tx.created_at.replace(tzinfo=timezone.utc)
+            if tx.created_at.tzinfo is None
+            else tx.created_at.astimezone(timezone.utc)
+        )
+        d = t_dt.date()
+        bucket = daily_stats.setdefault(d, {"minutes": 0, "sessions": 0, "xp": 0})
+        bucket["xp"] += tx.amount
+
+    active_dates = sorted(
+        d
+        for d, val in daily_stats.items()
+        if val["sessions"] > 0 or val["minutes"] > 0 or val["xp"] > 0
+    )
+    active_set = set(active_dates)
+
+    # Current streak stays alive if user studied today or yesterday
+    current_streak = 0
+    cursor = today if today in active_set else today - timedelta(days=1)
+    while cursor in active_set:
+        current_streak += 1
+        cursor -= timedelta(days=1)
+
+    longest_streak = 0
+    run = 0
+    prev_day = None
+    for d in active_dates:
+        if prev_day is not None and (d - prev_day).days == 1:
+            run += 1
+        else:
+            run = 1
+        if run > longest_streak:
+            longest_streak = run
+        prev_day = d
+
+    thirty_days_ago = today - timedelta(days=29)
+    active_days_last_30 = sum(1 for d in active_dates if thirty_days_ago <= d <= today)
+
+    def _activity_level(minutes: int, xp: int) -> int:
+        if minutes == 0 and xp == 0:
+            return 0
+        if minutes >= 120 or xp >= 130:
+            return 4
+        if minutes >= 60 or xp >= 80:
+            return 3
+        if minutes >= 30 or xp >= 40:
+            return 2
+        return 1
+
+    daily_activity: list[DailyActivityPointOut] = []
+    for offset in range(83, -1, -1):
+        d = today - timedelta(days=offset)
+        val = daily_stats.get(d, {"minutes": 0, "sessions": 0, "xp": 0})
+        daily_activity.append(
+            DailyActivityPointOut(
+                date=d.isoformat(),
+                minutes=val["minutes"],
+                sessions=val["sessions"],
+                xp=val["xp"],
+                level=_activity_level(val["minutes"], val["xp"]),
+            )
+        )
+
+    current_week_hours = weekly_activity[-1].hours if weekly_activity else 0.0
+    goal_target = max(1, profile.weekly_goal_hours or 1)
+    weekly_goal_progress_pct = min(100, round((current_week_hours / goal_target) * 100))
+
     breakdown_map: dict[str, int] = {}
     for tx in xp_rows:
         key = tx.reason.value.replace("_", " ").title()
@@ -467,6 +551,12 @@ def get_dashboard_analytics(db: Session, user_id: UUID) -> DashboardAnalyticsOut
         avg_rating=profile.avg_rating,
         review_count=profile.review_count,
         weekly_goal_hours=profile.weekly_goal_hours,
+        weekly_goal_completed_hours=current_week_hours,
+        weekly_goal_progress_pct=weekly_goal_progress_pct,
+        current_streak_days=current_streak,
+        longest_streak_days=longest_streak,
+        active_days_last_30=active_days_last_30,
+        daily_activity=daily_activity,
         weekly_activity=weekly_activity,
         xp_breakdown=xp_breakdown,
         achievements=achievements,

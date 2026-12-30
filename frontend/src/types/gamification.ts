@@ -57,6 +57,14 @@ export interface ActivityPoint {
   sessions: number;
 }
 
+export interface DailyActivityPoint {
+  date: string;
+  minutes: number;
+  sessions: number;
+  xp: number;
+  level: number;
+}
+
 export interface XPBreakdownItem {
   reason: string;
   amount: number;
@@ -71,6 +79,12 @@ export interface DashboardAnalytics {
   avg_rating: number;
   review_count: number;
   weekly_goal_hours: number;
+  weekly_goal_completed_hours: number;
+  weekly_goal_progress_pct: number;
+  current_streak_days: number;
+  longest_streak_days: number;
+  active_days_last_30: number;
+  daily_activity: DailyActivityPoint[];
   weekly_activity: ActivityPoint[];
   xp_breakdown: XPBreakdownItem[];
   achievements: AchievementItem[];

@@ -160,5 +160,11 @@ def test_reviews_achievements_leaderboard_and_dashboard_analytics(client):
     assert dash["total_learning_hours"] == 1.5
     assert dash["connections_count"] == 1
     assert len(dash["weekly_activity"]) == 8
+    assert len(dash["daily_activity"]) == 84
+    assert dash["current_streak_days"] >= 1
+    assert dash["longest_streak_days"] >= 1
+    assert dash["active_days_last_30"] >= 1
+    assert 0 <= dash["weekly_goal_progress_pct"] <= 100
+    assert dash["weekly_goal_completed_hours"] >= 0
     unlocked_codes = {a["code"] for a in dash["achievements"] if a["unlocked"]}
     assert {"first_connection", "first_learning_session", "first_teaching_session"}.issubset(unlocked_codes)

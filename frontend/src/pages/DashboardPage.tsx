@@ -22,6 +22,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
+import { StreakGoalCard } from "@/components/dashboard/StreakGoalCard";
 import { ProfileCompletionBar } from "@/components/profiles/ProfileCompletionBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -142,6 +144,32 @@ export function DashboardPage() {
             </Button>
           </Link>
         </Card>
+      )}
+
+      {/* Study Streak, Weekly Goal & 12-Week Activity Heatmap */}
+      {analyticsQuery.isLoading ? (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <Skeleton className="h-60 rounded-2xl lg:col-span-4" />
+          <Skeleton className="h-60 rounded-2xl lg:col-span-8" />
+        </div>
+      ) : (
+        analytics && (
+          <div className="grid gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <StreakGoalCard
+                currentStreak={analytics.current_streak_days}
+                longestStreak={analytics.longest_streak_days}
+                activeDaysLast30={analytics.active_days_last_30}
+                weeklyGoalHours={analytics.weekly_goal_hours}
+                weeklyCompletedHours={analytics.weekly_goal_completed_hours}
+                weeklyProgressPct={analytics.weekly_goal_progress_pct}
+              />
+            </div>
+            <div className="lg:col-span-8">
+              <ActivityHeatmap data={analytics.daily_activity} />
+            </div>
+          </div>
+        )
       )}
 
       {/* Activity Chart & Recommended Partners */}
