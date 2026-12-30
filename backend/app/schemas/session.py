@@ -121,3 +121,21 @@ class SessionOut(BaseModel):
     requests: List[SessionRequestOut] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+
+
+class SessionRoomOut(BaseModel):
+    session_id: UUID
+    title: str
+    topic: str
+    provider: Literal["jitsi", "daily"]
+    room_name: str
+    room_url: str
+    domain: str
+    token: str | None = None
+    display_name: str
+    scheduled_at: datetime
+    duration_minutes: int
+    is_host: bool
+    external_meeting_link: str | None = None
+    status: SessionStatus
+    participants: List[SessionParticipantOut]

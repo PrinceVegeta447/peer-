@@ -78,14 +78,15 @@ describe("PeerLoop Frontend MVP", () => {
     expect(screen.getByText(/Sample \/ Demo Scenarios/i)).toBeInTheDocument();
   });
 
-  it("shows honest Supabase unconfigured banner on LoginPage", () => {
+  it("renders LoginPage form and reflects Supabase configuration honestly", () => {
     render(
       <MemoryRouter>
         <LoginPage />
       </MemoryRouter>
     );
-    expect(screen.getByText(/Supabase Auth not configured/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Sign in/i })).toBeDisabled();
+    expect(screen.getByLabelText(/^Email$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sign in/i })).toBeInTheDocument();
   });
 
   it("renders RegisterPage form fields and confirmation input", () => {

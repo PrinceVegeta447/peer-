@@ -65,3 +65,21 @@ export interface SessionCreatePayload {
   max_participants: number;
   invite_user_ids?: string[];
 }
+
+export interface SessionRoomInfo {
+  session_id: string;
+  title: string;
+  topic: string;
+  provider: "jitsi" | "daily";
+  room_name: string;
+  room_url: string;
+  domain: string;
+  token: string | null;
+  display_name: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  is_host: boolean;
+  external_meeting_link: string | null;
+  status: SessionStatus;
+  participants: SessionParticipant[];
+}

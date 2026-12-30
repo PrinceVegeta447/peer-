@@ -199,13 +199,13 @@ export function CreateSessionModal({ open, onClose, onCreated }: CreateSessionMo
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="sessLink">Meeting link (private to participants)</Label>
+              <Label htmlFor="sessLink">External meeting link (optional)</Label>
               <Input
                 id="sessLink"
                 type="url"
                 value={meetingLink}
                 onChange={(e) => setMeetingLink(e.target.value)}
-                placeholder="https://meet.google.com/..."
+                placeholder="Optional — every session includes a built-in PeerLoop video room"
               />
             </div>
 

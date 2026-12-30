@@ -13,6 +13,7 @@ from app.schemas.session import (
     SessionJoinRequestIn,
     SessionOut,
     SessionRequestActionIn,
+    SessionRoomOut,
     SessionUpdateIn,
 )
 from app.services.profile_service import ensure_user_and_profile
@@ -21,6 +22,7 @@ from app.services.session_service import (
     complete_session,
     create_session,
     get_session_detail,
+    get_session_room_access,
     list_sessions,
     request_to_join_session,
     respond_to_session_request,
@@ -62,6 +64,16 @@ def get_session(
 ) -> ApiResponse[SessionOut]:
     ensure_user_and_profile(db, current_user)
     return ApiResponse(data=get_session_detail(db, current_user.user_id, session_id))
+
+
+@router.get("/{session_id}/room", response_model=ApiResponse[SessionRoomOut])
+def get_session_room(
+    session_id: UUID,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ApiResponse[SessionRoomOut]:
+    ensure_user_and_profile(db, current_user)
+    return ApiResponse(data=get_session_room_access(db, current_user.user_id, session_id))
 
 
 @router.patch("/{session_id}", response_model=ApiResponse[SessionOut])

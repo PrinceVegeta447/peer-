@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_PER_MINUTE: int = 120
 
+    # Embedded Learning Session Rooms
+    # Default uses Jitsi Meet (no API key required). Optional Daily.co upgrades to branded private token rooms.
+    JITSI_DOMAIN: str = "meet.jit.si"
+    DAILY_API_KEY: str = ""
+    ROOM_SECRET: str = ""
+
     @field_validator("CORS_ORIGINS")
     @classmethod
     def normalize_cors(cls, v: str) -> str:

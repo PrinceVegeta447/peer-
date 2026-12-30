@@ -1,10 +1,16 @@
 from datetime import datetime, timezone
+import hashlib
+import hmac
+import logging
+from urllib.parse import quote
 from uuid import UUID
 
+import httpx
 from fastapi import status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.models.collaboration import (
     Connection,
@@ -30,9 +36,12 @@ from app.schemas.session import (
     SessionParticipantOut,
     SessionRequestActionIn,
     SessionRequestOut,
+    SessionRoomOut,
     SessionUpdateIn,
     SessionUserMiniOut,
 )
+
+logger = logging.getLogger("peerloop.sessions")
 
 XP_SESSION_COMPLETED = 50
 XP_SESSION_HOSTED = 30
@@ -542,3 +551,145 @@ def cancel_session(db: Session, current_user_id: UUID, session_id: UUID) -> Sess
             )
     db.commit()
     return get_session_detail(db, current_user_id, session_id)
+
+
+def _derive_room_name(session_id: UUID) -> str:
+    """Create a deterministic yet unguessable room identifier for a PeerLoop session."""
+    settings = get_settings()
+    secret = (settings.ROOM_SECRET or settings.SUPABASE_JWT_SECRET or settings.SUPABASE_URL or "peerloop-room").encode("utf-8")
+    digest = hmac.new(secret, str(session_id).encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+    return f"PeerLoop-{digest}"
+
+
+def _create_or_fetch_daily_room(room_name: str, api_key: str, display_name: str, is_host: bool) -> tuple[str, str]:
+    """Ensure a private Daily.co room exists and issue a short-lived meeting token."""
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    exp_ts = int(datetime.now(timezone.utc).timestamp()) + 4 * 3600
+
+    with httpx.Client(timeout=10.0) as client:
+        res = client.get(f"https://api.daily.co/v1/rooms/{room_name}", headers=headers)
+        if res.status_code == 404:
+            create_res = client.post(
+                "https://api.daily.co/v1/rooms",
+                headers=headers,
+                json={
+                    "name": room_name,
+                    "privacy": "private",
+                    "properties": {"exp": exp_ts, "enable_screenshare": True, "enable_chat": True},
+                },
+            )
+            create_res.raise_for_status()
+            room_url = create_res.json()["url"]
+        else:
+            res.raise_for_status()
+            room_url = res.json()["url"]
+
+        tok_res = client.post(
+            "https://api.daily.co/v1/meeting-tokens",
+            headers=headers,
+            json={
+                "properties": {
+                    "room_name": room_name,
+                    "user_name": display_name,
+                    "is_owner": is_host,
+                    "exp": exp_ts,
+                }
+            },
+        )
+        tok_res.raise_for_status()
+        token = tok_res.json()["token"]
+        return room_url, token
+
+
+def get_session_room_access(db: Session, current_user_id: UUID, session_id: UUID) -> SessionRoomOut:
+    """Authorize a confirmed participant and return embedded room credentials."""
+    s = _load_session_bundle(db, session_id)
+    if s is None:
+        raise AppError("Session not found.", status.HTTP_404_NOT_FOUND, "SESSION_NOT_FOUND")
+
+    is_host = s.host_id == current_user_id
+    is_participant = is_host or any(p.user_id == current_user_id for p in s.participants)
+    if not is_participant:
+        raise AppError(
+            "Only confirmed participants can enter this session room.",
+            status.HTTP_403_FORBIDDEN,
+            "NOT_PARTICIPANT",
+        )
+    if s.status == SessionStatus.CANCELLED:
+        raise AppError(
+            "This session has been cancelled and its room is closed.",
+            status.HTTP_409_CONFLICT,
+            "SESSION_CANCELLED",
+        )
+
+    user_ids = {s.host_id} | {p.user_id for p in s.participants}
+    users_map = _load_users_map(db, user_ids)
+    me = users_map.get(current_user_id)
+    display_name = (me.profile.full_name if me and me.profile else "") or "PeerLoop Student"
+
+    participants_out = [
+        SessionParticipantOut(
+            user_id=p.user_id,
+            full_name=_mini(users_map.get(p.user_id), p.user_id).full_name,
+            avatar_url=_mini(users_map.get(p.user_id), p.user_id).avatar_url,
+            college=_mini(users_map.get(p.user_id), p.user_id).college,
+            role=p.role,
+            joined_at=p.created_at,
+        )
+        for p in sorted(s.participants, key=lambda x: (0 if x.role == SessionParticipantRole.HOST else 1, x.created_at))
+    ]
+
+    settings = get_settings()
+    room_name = _derive_room_name(s.id)
+
+    # Upgrade path: if DAILY_API_KEY is configured, issue private Daily.co token room
+    if settings.DAILY_API_KEY.strip():
+        try:
+            room_url, token = _create_or_fetch_daily_room(
+                room_name, settings.DAILY_API_KEY.strip(), display_name, is_host
+            )
+            return SessionRoomOut(
+                session_id=s.id,
+                title=s.title,
+                topic=s.topic,
+                provider="daily",
+                room_name=room_name,
+                room_url=room_url,
+                domain="daily.co",
+                token=token,
+                display_name=display_name,
+                scheduled_at=_ensure_utc(s.scheduled_at),
+                duration_minutes=s.duration_minutes,
+                is_host=is_host,
+                external_meeting_link=s.meeting_link,
+                status=s.status,
+                participants=participants_out,
+            )
+        except Exception as exc:
+            logger.warning("Daily.co room setup failed (%s); falling back to Jitsi.", exc.__class__.__name__)
+
+    domain = (settings.JITSI_DOMAIN or "meet.jit.si").strip().rstrip("/")
+    encoded_name = quote(display_name)
+    room_url = (
+        f"https://{domain}/{room_name}"
+        f"#config.prejoinPageEnabled=false"
+        f"&config.disableDeepLinking=true"
+        f"&userInfo.displayName=%22{encoded_name}%22"
+    )
+    return SessionRoomOut(
+        session_id=s.id,
+        title=s.title,
+        topic=s.topic,
+        provider="jitsi",
+        room_name=room_name,
+        room_url=room_url,
+        domain=domain,
+        token=None,
+        display_name=display_name,
+        scheduled_at=_ensure_utc(s.scheduled_at),
+        duration_minutes=s.duration_minutes,
+        is_host=is_host,
+        external_meeting_link=s.meeting_link,
+        status=s.status,
+        participants=participants_out,
+    )

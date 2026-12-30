@@ -15,7 +15,7 @@ import type {
   MatchStudent,
   PaginatedMatches,
 } from "@/types/matching";
-import type { LearningSessionItem, SessionCreatePayload } from "@/types/session";
+import type { LearningSessionItem, SessionCreatePayload, SessionRoomInfo } from "@/types/session";
 import type {
   ConversationItem,
   MessageItem,
@@ -209,6 +209,10 @@ export const api = {
     }),
   getSession: (sessionId: string) =>
     request<LearningSessionItem>(`${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "GET",
+    }),
+  getSessionRoom: (sessionId: string) =>
+    request<SessionRoomInfo>(`${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/room`, {
       method: "GET",
     }),
   requestJoinSession: (sessionId: string, message?: string) =>

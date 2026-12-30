@@ -1,0 +1,28 @@
+<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="pl-bg" x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4338CA" />
+      <stop offset="52%" stop-color="#5B21B6" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+    <radialGradient id="pl-glow" cx="30%" cy="22%" r="70%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#4338CA" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="pl-arca" x1="10" y1="14" x2="34" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E0E7FF" />
+    </linearGradient>
+    <linearGradient id="pl-arcb" x1="38" y1="34" x2="14" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DDD6FE" />
+      <stop offset="100%" stop-color="#A5F3FC" />
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="13" fill="url(#pl-bg)" />
+  <rect width="48" height="48" rx="13" fill="url(#pl-glow)" />
+  <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="12.25" stroke="white" stroke-opacity="0.18" stroke-width="1.5" />
+  <path d="M28.8 16.2C33.4 16.2 37 19.6 37 24C37 28.4 33.4 31.8 28.8 31.8C24.6 31.8 22.8 28.2 20.8 24.4" stroke="url(#pl-arcb)" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M19.2 31.8C14.6 31.8 11 28.4 11 24C11 19.6 14.6 16.2 19.2 16.2C23.4 16.2 25.2 19.8 27.2 23.6" stroke="url(#pl-arca)" stroke-width="4.2" stroke-linecap="round" />
+  <circle cx="17.8" cy="24" r="2.2" fill="#FFFFFF" />
+  <circle cx="30.2" cy="24" r="2.2" fill="#A5F3FC" />
+</svg>

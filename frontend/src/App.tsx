@@ -25,6 +25,7 @@ const StudentProfilePage = lazy(() => import("@/pages/StudentProfilePage").then(
 const ConnectionsPage = lazy(() => import("@/pages/ConnectionsPage").then((m) => ({ default: m.ConnectionsPage })));
 const SessionsPage = lazy(() => import("@/pages/SessionsPage").then((m) => ({ default: m.SessionsPage })));
 const SessionDetailPage = lazy(() => import("@/pages/SessionDetailPage").then((m) => ({ default: m.SessionDetailPage })));
+const SessionRoomPage = lazy(() => import("@/pages/SessionRoomPage").then((m) => ({ default: m.SessionRoomPage })));
 const MessagesPage = lazy(() => import("@/pages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
 const NotificationsPage = lazy(() => import("@/pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
 const LeaderboardPage = lazy(() => import("@/pages/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
@@ -83,6 +84,11 @@ export function App() {
               <Route element={<AppLayout />}>
                 <Route path="/onboarding" element={<OnboardingPage />} />
               </Route>
+            </Route>
+
+            {/* Full-screen authenticated in-app session room */}
+            <Route element={<ProtectedRoute requireOnboarding />}>
+              <Route path="/sessions/:sessionId/room" element={<SessionRoomPage />} />
             </Route>
 
             {/* Authenticated workspace */}

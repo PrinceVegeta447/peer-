@@ -169,3 +169,52 @@ def test_session_lifecycle_authorization_and_xp(client):
 
     # Double complete rejected
     assert client.post(f"/api/v1/sessions/{sid}/complete", headers=host_h).status_code == 409
+
+
+def test_session_room_authorization_and_unguessable_names(client):
+    host_id, peer_id, stranger_id = [str(uuid4()) for _ in range(3)]
+    host_h = _headers(host_id, "rhost@uni.edu", "Room Host")
+    peer_h = _headers(peer_id, "rpeer@uni.edu", "Room Peer")
+    stranger_h = _headers(stranger_id, "rstranger@uni.edu", "Stranger")
+
+    for h in (host_h, peer_h, stranger_h):
+        client.get("/api/v1/auth/me", headers=h)
+
+    future_dt = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    sid1 = client.post(
+        "/api/v1/sessions",
+        json={"title": "Room Test 1", "topic": "React", "scheduled_at": future_dt, "duration_minutes": 45},
+        headers=host_h,
+    ).json()["data"]["id"]
+    sid2 = client.post(
+        "/api/v1/sessions",
+        json={"title": "Room Test 2", "topic": "Python", "scheduled_at": future_dt, "duration_minutes": 45},
+        headers=host_h,
+    ).json()["data"]["id"]
+
+    # Non-participant cannot enter room
+    assert client.get(f"/api/v1/sessions/{sid1}/room", headers=stranger_h).status_code == 403
+
+    # Host gets embedded Jitsi room with unpredictable name
+    room1 = client.get(f"/api/v1/sessions/{sid1}/room", headers=host_h)
+    assert room1.status_code == 200
+    r1 = room1.json()["data"]
+    assert r1["provider"] == "jitsi"
+    assert r1["room_name"].startswith("PeerLoop-")
+    assert r1["room_name"] in r1["room_url"]
+
+    # Distinct sessions get distinct room names
+    r2 = client.get(f"/api/v1/sessions/{sid2}/room", headers=host_h).json()["data"]
+    assert r1["room_name"] != r2["room_name"]
+
+    # Cancelled session room is closed (409)
+    assert client.post(f"/api/v1/sessions/{sid2}/cancel", headers=host_h).status_code == 200
+    assert client.get(f"/api/v1/sessions/{sid2}/room", headers=host_h).status_code == 409
+
+    # Accepted participant can enter room
+    client.post(f"/api/v1/sessions/{sid1}/join", json={}, headers=peer_h)
+    req_id = client.get(f"/api/v1/sessions/{sid1}", headers=host_h).json()["data"]["requests"][0]["id"]
+    client.patch(f"/api/v1/sessions/{sid1}/requests/{req_id}", json={"action": "accept"}, headers=host_h)
+    peer_room = client.get(f"/api/v1/sessions/{sid1}/room", headers=peer_h)
+    assert peer_room.status_code == 200
+    assert peer_room.json()["data"]["room_name"] == r1["room_name"]

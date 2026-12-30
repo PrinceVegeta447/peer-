@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Lock,
   Users,
+  Video,
   X,
   XCircle,
 } from "lucide-react";
@@ -168,9 +169,18 @@ export function SessionDetailPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {s.is_participant && s.status !== "cancelled" && (
+              <Link to={`/sessions/${s.id}/room`}>
+                <Button size="sm">
+                  <Video className="h-4 w-4" />
+                  Join Session Room
+                </Button>
+              </Link>
+            )}
+
             {s.is_host && s.status !== "completed" && s.status !== "cancelled" && (
               <>
-                <Button size="sm" isLoading={busy} onClick={handleComplete}>
+                <Button variant="secondary" size="sm" isLoading={busy} onClick={handleComplete}>
                   <CheckCircle2 className="h-4 w-4" />
                   Mark Completed
                 </Button>
@@ -198,29 +208,37 @@ export function SessionDetailPage() {
           <p className="mt-5 text-sm leading-relaxed text-[var(--fg)]/85">{s.description}</p>
         )}
 
-        {/* Private Meeting Link */}
+        {/* In-App Room & External Link */}
         <div className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-4">
-          <p className="text-xs font-semibold text-[var(--fg)]">Meeting Access</p>
+          <p className="text-xs font-semibold text-[var(--fg)]">Session Room Access</p>
           {s.is_participant ? (
-            s.meeting_link ? (
-              <a
-                href={s.meeting_link}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--primary)] hover:underline"
-              >
-                {s.meeting_link}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            ) : (
-              <p className="mt-1 text-xs text-[var(--muted-fg)]">
-                No meeting link added yet.
-              </p>
-            )
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              {s.status !== "cancelled" ? (
+                <Link to={`/sessions/${s.id}/room`}>
+                  <Button size="sm">
+                    <Video className="h-4 w-4" />
+                    Enter In-App Video Room
+                  </Button>
+                </Link>
+              ) : (
+                <span className="text-xs text-[var(--muted-fg)]">Room closed (session cancelled).</span>
+              )}
+              {s.meeting_link && (
+                <a
+                  href={s.meeting_link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--primary)] hover:underline"
+                >
+                  Open optional external link
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+            </div>
           ) : (
             <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[var(--muted-fg)]">
               <Lock className="h-3.5 w-3.5" />
-              Private meeting link is visible only to confirmed participants.
+              The in-app video room and meeting link are visible only to confirmed participants.
             </p>
           )}
         </div>
