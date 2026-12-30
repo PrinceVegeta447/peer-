@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import configure_logging
 from app.middleware.request_logging import RequestLoggingMiddleware
+from app.middleware.security import RateLimitMiddleware, SecurityHeadersMiddleware
 
 configure_logging()
 logger = logging.getLogger("peerloop.app")
@@ -46,6 +47,8 @@ def create_application() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RateLimitMiddleware)
     app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(
         CORSMiddleware,

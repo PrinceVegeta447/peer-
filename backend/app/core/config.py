@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Rate limiting (sliding window per client IP on mutating /api/v1 endpoints)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PER_MINUTE: int = 120
+
     @field_validator("CORS_ORIGINS")
     @classmethod
     def normalize_cors(cls, v: str) -> str:

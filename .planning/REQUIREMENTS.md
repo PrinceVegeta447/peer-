@@ -51,10 +51,10 @@
 
 ### Phase 7: Testing, Security, Seed Data & Deployment Readiness
 
-- [ ] **SEED-01**: Development-only seed script (20+ fictional students, 30+ skills, sessions, connections, reviews) clearly marked as demo data
-- [ ] **TEST-01**: Pytest + HTTPX backend tests covering auth, profiles, matching, connections, sessions, XP, and reviews
-- [ ] **TEST-02**: Vitest + React Testing Library frontend tests covering auth forms, onboarding, matching, connections, and session forms
-- [ ] **SEC-01**: Security audit (rate limiting, Supabase RLS SQL guide, CORS, secret checks) and responsive polish + deployment docs
+- [x] **SEED-01**: Development-only seed script (20+ fictional students, 30+ skills, sessions, connections, reviews) clearly marked as demo data
+- [x] **TEST-01**: Pytest + HTTPX backend tests covering auth, profiles, matching, connections, sessions, XP, and reviews
+- [x] **TEST-02**: Vitest + React Testing Library frontend tests covering auth forms, onboarding, matching, connections, and session forms
+- [x] **SEC-01**: Security audit (rate limiting, Supabase RLS SQL guide, CORS, secret checks) and responsive polish + deployment docs
 
 ## v2 Requirements
 
@@ -82,7 +82,7 @@
 | SESS-01, SESS-02, SESS-03 | Phase 4 | Complete |
 | MSG-01, MSG-02, NOTF-01 | Phase 5 | Complete |
 | GAMI-01, REV-01, LEAD-01, DASH-01 | Phase 6 | Complete |
-| SEED-01, TEST-01, TEST-02, SEC-01 | Phase 7 | Pending |
+| SEED-01, TEST-01, TEST-02, SEC-01 | Phase 7 | Complete |
 
 **Coverage:**
 - v1 requirements: 28 total
