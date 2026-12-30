@@ -4,11 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Calendar,
+  CalendarPlus,
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   Lock,
+  Pencil,
+  UserPlus,
   Users,
   Video,
   X,
@@ -16,18 +20,23 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { EditSessionModal } from "@/components/sessions/EditSessionModal";
+import { InviteMembersModal } from "@/components/sessions/InviteMembersModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
 import { getInitials } from "@/lib/utils";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
+import { downloadSessionIcs } from "@/utils/calendar";
 
 export function SessionDetailPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const queryClient = useQueryClient();
   const currentUserId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
   const [busy, setBusy] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [revieweeId, setRevieweeId] = useState("");
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -180,6 +189,14 @@ export function SessionDetailPage() {
 
             {s.is_host && s.status !== "completed" && s.status !== "cancelled" && (
               <>
+                <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                  <Pencil className="h-4 w-4" />
+                  Edit
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
+                  <UserPlus className="h-4 w-4" />
+                  Invite Members
+                </Button>
                 <Button variant="secondary" size="sm" isLoading={busy} onClick={handleComplete}>
                   <CheckCircle2 className="h-4 w-4" />
                   Mark Completed
@@ -223,6 +240,29 @@ export function SessionDetailPage() {
               ) : (
                 <span className="text-xs text-[var(--muted-fg)]">Room closed (session cancelled).</span>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const link = `${window.location.origin}/sessions/${s.id}/room`;
+                  await navigator.clipboard.writeText(link);
+                  toast.success("Session room link copied!");
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy Link
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  downloadSessionIcs(s);
+                  toast.success("Calendar invite (.ics) downloaded!");
+                }}
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+                Add to Calendar
+              </Button>
               {s.meeting_link && (
                 <a
                   href={s.meeting_link}
@@ -401,6 +441,22 @@ export function SessionDetailPage() {
           </form>
         </Card>
       )}
+
+      <InviteMembersModal
+        open={inviteOpen}
+        sessionId={s.id}
+        sessionTitle={s.title}
+        existingParticipantIds={s.participants.map((p) => p.user_id)}
+        onClose={() => setInviteOpen(false)}
+        onInvited={refresh}
+      />
+
+      <EditSessionModal
+        open={editOpen}
+        session={s}
+        onClose={() => setEditOpen(false)}
+        onUpdated={refresh}
+      />
     </div>
   );
 }

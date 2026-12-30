@@ -211,10 +211,30 @@ export const api = {
     request<LearningSessionItem>(`${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}`, {
       method: "GET",
     }),
+  updateSession: (
+    sessionId: string,
+    payload: Partial<Omit<SessionCreatePayload, "skill_id" | "invite_user_ids">>
+  ) =>
+    request<LearningSessionItem>(`${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   getSessionRoom: (sessionId: string) =>
     request<SessionRoomInfo>(`${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/room`, {
       method: "GET",
     }),
+  inviteMembersToSession: (
+    sessionId: string,
+    userIds: string[],
+    autoExpandCapacity = true
+  ) =>
+    request<{ added_count: number; already_joined_count: number; session: LearningSessionItem }>(
+      `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/invite`,
+      {
+        method: "POST",
+        body: JSON.stringify({ user_ids: userIds, auto_expand_capacity: autoExpandCapacity }),
+      }
+    ),
   requestJoinSession: (sessionId: string, message?: string) =>
     request<LearningSessionItem>(
       `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/join`,

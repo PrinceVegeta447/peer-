@@ -73,6 +73,17 @@ class SessionRequestActionIn(BaseModel):
     action: Literal["accept", "reject"]
 
 
+class SessionInviteBatchIn(BaseModel):
+    user_ids: List[UUID] = Field(..., min_length=1, max_length=20)
+    auto_expand_capacity: bool = True
+
+
+class SessionInviteBatchOut(BaseModel):
+    added_count: int
+    already_joined_count: int
+    session: "SessionOut"
+
+
 class SessionUserMiniOut(BaseModel):
     user_id: UUID
     full_name: str

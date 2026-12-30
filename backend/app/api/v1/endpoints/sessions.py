@@ -10,6 +10,8 @@ from app.models.enums import SessionStatus
 from app.schemas.common import ApiResponse
 from app.schemas.session import (
     SessionCreateIn,
+    SessionInviteBatchIn,
+    SessionInviteBatchOut,
     SessionJoinRequestIn,
     SessionOut,
     SessionRequestActionIn,
@@ -23,6 +25,7 @@ from app.services.session_service import (
     create_session,
     get_session_detail,
     get_session_room_access,
+    invite_members_to_session,
     list_sessions,
     request_to_join_session,
     respond_to_session_request,
@@ -85,6 +88,21 @@ def patch_session(
 ) -> ApiResponse[SessionOut]:
     updated = update_session(db, current_user.user_id, session_id, payload)
     return ApiResponse(data=updated, message="Session updated.")
+
+
+@router.post("/{session_id}/invite", response_model=ApiResponse[SessionInviteBatchOut])
+def invite_session_members(
+    session_id: UUID,
+    payload: SessionInviteBatchIn,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ApiResponse[SessionInviteBatchOut]:
+    ensure_user_and_profile(db, current_user)
+    result = invite_members_to_session(db, current_user.user_id, session_id, payload)
+    return ApiResponse(
+        data=result,
+        message=f"Invited {result.added_count} member(s) to the session room.",
+    )
 
 
 @router.post("/{session_id}/join", response_model=ApiResponse[SessionOut])

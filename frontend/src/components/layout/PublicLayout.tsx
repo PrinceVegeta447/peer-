@@ -173,7 +173,7 @@ export function PublicLayout() {
                 </li>
                 <li>
                   <a
-                    href="https://github.com/your-username/peerloop"
+                    href="https://github.com/PrinceVegeta447/peer-"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 text-[var(--fg)]/80 hover:text-[var(--primary)]"

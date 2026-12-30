@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { Skeleton } from "@/components/ui/card";
 import { LandingPage } from "@/pages/LandingPage";
 import { ProtectedRoute, PublicOnlyRoute } from "@/routes/Guards";
@@ -62,8 +63,9 @@ export function App() {
   }, [initTheme, initializeAuth]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
         <Suspense fallback={<PageFallback />}>
           <Routes>
             {/* Public pages */}
@@ -110,9 +112,10 @@ export function App() {
             </Route>
           </Routes>
         </Suspense>
-      </BrowserRouter>
-      <Toaster richColors position="top-right" theme={theme} />
-    </QueryClientProvider>
+        </BrowserRouter>
+        <Toaster richColors position="top-right" theme={theme} />
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

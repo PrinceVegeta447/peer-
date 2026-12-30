@@ -5,16 +5,25 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Copy,
   Download,
   ExternalLink,
+  Focus,
   Maximize2,
+  MessageSquare,
   Minimize2,
   NotebookPen,
+  Pause,
+  Play,
+  RotateCcw,
+  Send,
+  UserPlus,
   Users,
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { InviteMembersModal } from "@/components/sessions/InviteMembersModal";
 import { WebRTCRoomStage } from "@/components/sessions/WebRTCRoomStage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +31,17 @@ import { Card, Skeleton } from "@/components/ui/card";
 import { supabase } from "@/lib/supabase";
 import { cn, getInitials } from "@/lib/utils";
 import { api } from "@/services/api";
+import { useAuthStore } from "@/stores/authStore";
+
+type FocusPreset = "open" | 25 | 50;
+
+interface RoomChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  timestamp: string;
+}
 
 function formatDuration(seconds: number): string {
   const abs = Math.max(0, Math.floor(seconds));
@@ -32,19 +52,69 @@ function formatDuration(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
+function FocusRing({ percentage }: { percentage: number }) {
+  const clamped = Math.max(0, Math.min(100, percentage));
+  const r = 20;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (clamped / 100) * circ;
+  const strokeColor = clamped >= 85 ? "#34d399" : clamped >= 65 ? "#818cf8" : "#fbbf24";
+
+  return (
+    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
+        <circle cx="24" cy="24" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="4.5" />
+        <circle
+          cx="24"
+          cy="24"
+          r={r}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          className="transition-all duration-500"
+        />
+      </svg>
+      <span className="absolute text-[11px] font-bold text-white">{clamped}%</span>
+    </div>
+  );
+}
+
 export function SessionRoomPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const userId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
 
   const [theaterMode, setTheaterMode] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [notesSynced, setNotesSynced] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [completing, setCompleting] = useState(false);
+
+  // Side panel tab: Shared Notes vs Live Room Chat
+  const [sideTab, setSideTab] = useState<"notes" | "chat">("notes");
+  const [chatMessages, setChatMessages] = useState<RoomChatMessage[]>([]);
+  const [chatDraft, setChatDraft] = useState("");
+  const [unreadChat, setUnreadChat] = useState(0);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const sideTabRef = useRef<"notes" | "chat">("notes");
+  sideTabRef.current = sideTab;
+
+  // Focus Mode state (honest tab-visibility + window-focus tracker, zero webcam tracking)
+  const [focusMode, setFocusMode] = useState(false);
+  const [focusPaused, setFocusPaused] = useState(false);
+  const [focusPreset, setFocusPreset] = useState<FocusPreset>(25);
+  const [focusedSec, setFocusedSec] = useState(0);
+  const [awaySec, setAwaySec] = useState(0);
+  const [distractions, setDistractions] = useState(0);
+  const [peerFocusMap, setPeerFocusMap] = useState<Record<string, number>>({});
+  const wasAwayRef = useRef(false);
+
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
   const broadcastTimerRef = useRef<number | null>(null);
-
   const storageKey = sessionId ? `peerloop-room-notes-${sessionId}` : "";
 
   const roomQuery = useQuery({
@@ -54,14 +124,13 @@ export function SessionRoomPage() {
     retry: false,
   });
 
-  // Restore saved local notes immediately
   useEffect(() => {
     if (!storageKey) return;
     const saved = localStorage.getItem(storageKey);
     if (saved) setNotes(saved);
   }, [storageKey]);
 
-  // Live session timer
+  // Live session elapsed timer
   useEffect(() => {
     const start = Date.now();
     const id = window.setInterval(() => {
@@ -70,7 +139,46 @@ export function SessionRoomPage() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Real-time shared scratchpad sync via Supabase Realtime Broadcast
+  // Real Focus Mode tracker (active tab visibility + focus vs. away time)
+  useEffect(() => {
+    if (!focusMode || focusPaused) return;
+    const id = window.setInterval(() => {
+      const isFocusedNow = document.visibilityState === "visible" && document.hasFocus();
+      if (isFocusedNow) {
+        setFocusedSec((v) => v + 1);
+        wasAwayRef.current = false;
+      } else {
+        setAwaySec((v) => v + 1);
+        if (!wasAwayRef.current) {
+          wasAwayRef.current = true;
+          setDistractions((d) => d + 1);
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [focusMode, focusPaused]);
+
+  const totalTracked = focusedSec + awaySec;
+  const focusPercentage = totalTracked === 0 ? 100 : Math.round((focusedSec / totalTracked) * 100);
+  const targetRemaining =
+    typeof focusPreset === "number" ? Math.max(0, focusPreset * 60 - focusedSec) : null;
+
+  // Broadcast Focus % to peers every 5 seconds while Focus Mode is active
+  useEffect(() => {
+    if (!focusMode || !userId || !channelRef.current) return;
+    const sendFocus = () => {
+      channelRef.current?.send({
+        type: "broadcast",
+        event: "focus_update",
+        payload: { from: userId, pct: focusPercentage },
+      });
+    };
+    sendFocus();
+    const id = window.setInterval(sendFocus, 5000);
+    return () => window.clearInterval(id);
+  }, [focusMode, focusPercentage, userId]);
+
+  // Real-time shared notes & peer focus sync via Supabase Realtime Broadcast
   useEffect(() => {
     if (!supabase || !sessionId || !roomQuery.data) return;
     const channel = supabase.channel(`session-room:${sessionId}`, {
@@ -85,6 +193,30 @@ export function SessionRoomPage() {
           if (storageKey) localStorage.setItem(storageKey, nextText);
         }
       })
+      .on("broadcast", { event: "focus_update" }, (payload) => {
+        const fromId = typeof payload.payload?.from === "string" ? payload.payload.from : "";
+        const pct = typeof payload.payload?.pct === "number" ? payload.payload.pct : null;
+        if (fromId && pct !== null) {
+          setPeerFocusMap((prev) => ({ ...prev, [fromId]: pct }));
+        }
+      })
+      .on("broadcast", { event: "members_updated" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["session-room", sessionId] });
+      })
+      .on("broadcast", { event: "room_chat" }, ({ payload }) => {
+        if (!payload?.text || !payload?.id) return;
+        const incoming: RoomChatMessage = {
+          id: String(payload.id),
+          senderId: String(payload.senderId || ""),
+          senderName: String(payload.senderName || "Member"),
+          text: String(payload.text),
+          timestamp: String(payload.timestamp || new Date().toISOString()),
+        };
+        setChatMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
+        if (sideTabRef.current !== "chat") {
+          setUnreadChat((u) => u + 1);
+        }
+      })
       .subscribe((status) => {
         setNotesSynced(status === "SUBSCRIBED");
       });
@@ -95,7 +227,7 @@ export function SessionRoomPage() {
       supabase?.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [sessionId, roomQuery.data, storageKey]);
+  }, [sessionId, roomQuery.data, storageKey, queryClient]);
 
   const handleNotesChange = (value: string) => {
     setNotes(value);
@@ -111,6 +243,22 @@ export function SessionRoomPage() {
     }, 220);
   };
 
+  const resetFocusStats = () => {
+    setFocusedSec(0);
+    setAwaySec(0);
+    setDistractions(0);
+    wasAwayRef.current = false;
+  };
+
+  const handleToggleFocusMode = () => {
+    const next = !focusMode;
+    setFocusMode(next);
+    if (next) {
+      setFocusPaused(false);
+      toast.success("Focus Mode enabled — tracking active tab focus time.");
+    }
+  };
+
   const handleDownloadNotes = () => {
     const blob = new Blob([notes || "No notes recorded."], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -119,6 +267,39 @@ export function SessionRoomPage() {
     a.download = `peerloop-session-notes-${sessionId?.slice(0, 8) || "session"}.txt`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => {
+    if (sideTab === "chat") {
+      setUnreadChat(0);
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [sideTab, chatMessages.length]);
+
+  const handleSendRoomChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = chatDraft.trim();
+    if (!text || !roomQuery.data) return;
+    const msg: RoomChatMessage = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      senderId: userId,
+      senderName: roomQuery.data.display_name,
+      text,
+      timestamp: new Date().toISOString(),
+    };
+    setChatMessages((prev) => [...prev, msg]);
+    setChatDraft("");
+    channelRef.current?.send({
+      type: "broadcast",
+      event: "room_chat",
+      payload: msg,
+    });
+  };
+
+  const handleCopyRoomLink = async () => {
+    const link = `${window.location.origin}/sessions/${sessionId}/room`;
+    await navigator.clipboard.writeText(link);
+    toast.success("Room link copied to clipboard!");
   };
 
   const handleComplete = async () => {
@@ -183,23 +364,28 @@ export function SessionRoomPage() {
   const room = roomQuery.data;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#0b0d13] text-slate-100">
+    <div
+      className={cn(
+        "flex h-screen flex-col overflow-hidden text-slate-100 transition-colors",
+        focusMode ? "bg-[#05060b]" : "bg-[#0b0d13]"
+      )}
+    >
       {/* Studio Top Bar */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#121620] px-4">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#121620] px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             to={`/sessions/${room.session_id}`}
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-slate-200 hover:bg-white/10"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Exit Room</span>
+            <span className="hidden sm:inline">Exit</span>
           </Link>
           <div className="min-w-0">
             <h1 className="truncate text-sm font-semibold text-white">{room.title}</h1>
             <div className="flex items-center gap-2 text-[11px] text-slate-400">
-              <span>{room.topic}</span>
-              <span>•</span>
-              <span className="capitalize">
+              <span className="truncate">{room.topic}</span>
+              <span className="hidden sm:inline">•</span>
+              <span className="hidden sm:inline capitalize">
                 {room.provider === "webrtc" ? "Native PeerLoop Video" : "Daily Private Room"}
               </span>
             </div>
@@ -207,7 +393,51 @@ export function SessionRoomPage() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <Badge className="bg-indigo-500/20 text-indigo-200">
+          {/* Focus Mode Toggle with Live Focus % */}
+          <button
+            type="button"
+            onClick={handleToggleFocusMode}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+              focusMode
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+            )}
+          >
+            <Focus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">
+              {focusMode ? `Focus ${focusPercentage}%` : "Focus Mode"}
+            </span>
+            <span className="sm:hidden">{focusMode ? `${focusPercentage}%` : "Focus"}</span>
+          </button>
+
+          {/* Invite Multiple Members Button (Host) */}
+          {room.is_host && room.status !== "completed" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setInviteOpen(true)}
+              className="h-8 border-white/15 bg-white/5 text-slate-100 hover:bg-white/10"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Invite</span>
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={handleCopyRoomLink}
+            className="h-8 w-8 text-slate-200 hover:bg-white/10"
+            title="Copy session room link"
+            aria-label="Copy session room link"
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </Button>
+
+          <Badge className="hidden bg-indigo-500/20 text-indigo-200 sm:inline-flex">
             <Clock className="h-3 w-3" />
             {formatDuration(elapsedSec)}
           </Badge>
@@ -217,9 +447,9 @@ export function SessionRoomPage() {
               href={room.external_meeting_link}
               target="_blank"
               rel="noreferrer"
-              className="hidden h-8 items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-slate-200 hover:bg-white/10 md:inline-flex"
+              className="hidden h-8 items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-slate-200 hover:bg-white/10 lg:inline-flex"
             >
-              External Link
+              External
               <ExternalLink className="h-3 w-3" />
             </a>
           )}
@@ -231,7 +461,6 @@ export function SessionRoomPage() {
             onClick={() => setTheaterMode((v) => !v)}
             className="h-8 w-8 text-slate-200 hover:bg-white/10"
             aria-label={theaterMode ? "Show side panel" : "Expand video"}
-            title={theaterMode ? "Show notes panel" : "Theater mode"}
           >
             {theaterMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </Button>
@@ -247,7 +476,7 @@ export function SessionRoomPage() {
 
       {/* Main Split Studio */}
       <div className={cn("grid min-h-0 flex-1", theaterMode ? "grid-cols-1" : "lg:grid-cols-12")}>
-        {/* Native PeerLoop WebRTC Stage (default) or Daily.co Managed Room */}
+        {/* Native PeerLoop Multi-Peer WebRTC Stage */}
         <div className={cn("relative min-h-[420px] bg-black", !theaterMode && "lg:col-span-9")}>
           {room.provider === "daily" && embedSrc ? (
             <iframe
@@ -263,21 +492,130 @@ export function SessionRoomPage() {
               displayName={room.display_name}
               iceServers={room.ice_servers}
               isHost={room.is_host}
+              peerFocusMap={peerFocusMap}
               onLeave={() => navigate(`/sessions/${room.session_id}`)}
             />
           )}
+
+          {/* Floating Focus pill when in Theater Mode + Focus Mode */}
+          {theaterMode && focusMode && (
+            <div className="absolute right-6 top-6 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/70 px-3.5 py-2 backdrop-blur-md">
+              <FocusRing percentage={focusPercentage} />
+              <div className="text-xs">
+                <p className="font-semibold text-white">Focus Active</p>
+                <p className="text-[11px] text-slate-300">
+                  {targetRemaining !== null
+                    ? `${formatDuration(targetRemaining)} left`
+                    : `${formatDuration(focusedSec)} focused`}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Live Notes & Participants Sidebar */}
+        {/* Focus Mode HUD + Live Notes + Participants Sidebar */}
         {!theaterMode && (
           <aside className="flex min-h-0 flex-col border-l border-white/10 bg-[#121620] lg:col-span-3">
-            {/* Shared Notes */}
-            <div className="flex min-h-0 flex-1 flex-col border-b border-white/10 p-4">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <NotebookPen className="h-4 w-4 text-indigo-400" />
-                  Shared Session Notes
+            {/* Focus Mode Card */}
+            {focusMode && (
+              <div className="shrink-0 space-y-3 border-b border-white/10 bg-gradient-to-br from-indigo-950/60 to-violet-950/40 p-4">
+                <div className="flex items-center gap-3">
+                  <FocusRing percentage={focusPercentage} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-white">
+                      {focusPaused ? "On Break" : "Studying Focused"}
+                    </p>
+                    <p className="text-[11px] text-slate-300">
+                      {formatDuration(focusedSec)} focused • {distractions} switch
+                      {distractions === 1 ? "" : "es"}
+                    </p>
+                    {targetRemaining !== null && (
+                      <p className="mt-0.5 text-[11px] font-semibold text-indigo-300">
+                        {formatDuration(targetRemaining)} left in {focusPreset}m block
+                      </p>
+                    )}
+                  </div>
                 </div>
+
+                {/* Presets */}
+                <div className="flex items-center gap-1.5">
+                  {([25, 50, "open"] as FocusPreset[]).map((p) => (
+                    <button
+                      key={String(p)}
+                      type="button"
+                      onClick={() => setFocusPreset(p)}
+                      className={cn(
+                        "rounded-md px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer",
+                        focusPreset === p
+                          ? "bg-indigo-600 text-white"
+                          : "bg-white/10 text-slate-300 hover:bg-white/15"
+                      )}
+                    >
+                      {p === "open" ? "Open" : `${p}m`}
+                    </button>
+                  ))}
+                  <div className="ml-auto flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setFocusPaused((p) => !p)}
+                      title={focusPaused ? "Resume focus" : "Pause for break"}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+                    >
+                      {focusPaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetFocusStats}
+                      title="Reset focus stats"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[10px] leading-snug text-slate-400">
+                  Based on active tab visibility & breaks — never webcam tracking.
+                </p>
+              </div>
+            )}
+
+            {/* Tabbed Shared Notes & Live Room Chat */}
+            <div className="flex min-h-0 flex-1 flex-col border-b border-white/10 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="inline-flex rounded-lg bg-white/5 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setSideTab("notes")}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition-colors cursor-pointer",
+                      sideTab === "notes"
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-300 hover:text-white"
+                    )}
+                  >
+                    <NotebookPen className="h-3 w-3" />
+                    Notes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSideTab("chat")}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition-colors cursor-pointer",
+                      sideTab === "chat"
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-300 hover:text-white"
+                    )}
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                    Chat
+                    {unreadChat > 0 && sideTab !== "chat" && (
+                      <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[9px] font-bold text-black">
+                        {unreadChat}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
                 <div className="flex items-center gap-1.5">
                   <span
                     className={cn(
@@ -287,51 +625,154 @@ export function SessionRoomPage() {
                         : "bg-white/10 text-slate-300"
                     )}
                   >
-                    {notesSynced ? "Live sync" : "Local"}
+                    {notesSynced ? "Live" : "Local"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleDownloadNotes}
-                    title="Download notes"
-                    className="rounded-md p-1 text-slate-300 hover:bg-white/10 cursor-pointer"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                  </button>
+                  {sideTab === "notes" && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadNotes}
+                      title="Download notes"
+                      className="rounded-md p-1 text-slate-300 hover:bg-white/10 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
-              <textarea
-                value={notes}
-                onChange={(e) => handleNotesChange(e.target.value)}
-                placeholder="Jot down code snippets, links, takeaways, or action items together..."
-                className="min-h-[160px] flex-1 resize-none rounded-xl border border-white/10 bg-[#0b0d13] p-3 text-xs leading-relaxed text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
-              />
+
+              {sideTab === "notes" ? (
+                <textarea
+                  value={notes}
+                  onChange={(e) => handleNotesChange(e.target.value)}
+                  placeholder="Jot down code snippets, links, takeaways, or action items together..."
+                  className="min-h-[140px] flex-1 resize-none rounded-xl border border-white/10 bg-[#0b0d13] p-3 text-xs leading-relaxed text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                />
+              ) : (
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+                    {chatMessages.length === 0 ? (
+                      <p className="py-10 text-center text-[11px] text-slate-400">
+                        Share quick links or questions with everyone in this room.
+                      </p>
+                    ) : (
+                      chatMessages.map((m) => {
+                        const mine = m.senderId === userId;
+                        return (
+                          <div
+                            key={m.id}
+                            className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+                          >
+                            <span className="mb-0.5 text-[10px] text-slate-400">
+                              {mine ? "You" : m.senderName}
+                            </span>
+                            <div
+                              className={cn(
+                                "max-w-[90%] rounded-xl px-3 py-1.5 text-xs",
+                                mine ? "bg-indigo-600 text-white" : "bg-white/10 text-slate-100"
+                              )}
+                            >
+                              {m.text}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={chatEndRef} />
+                  </div>
+                  <form onSubmit={handleSendRoomChat} className="mt-2 flex gap-1.5">
+                    <input
+                      value={chatDraft}
+                      onChange={(e) => setChatDraft(e.target.value)}
+                      placeholder="Message room..."
+                      maxLength={500}
+                      className="h-9 flex-1 rounded-lg border border-white/10 bg-[#0b0d13] px-3 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                    />
+                    <Button
+                      type="submit"
+                      size="icon"
+                      disabled={!chatDraft.trim()}
+                      className="h-9 w-9 shrink-0"
+                      aria-label="Send room message"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                    </Button>
+                  </form>
+                </div>
+              )}
             </div>
 
             {/* Participants */}
             <div className="shrink-0 p-4">
-              <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-white">
-                <Users className="h-4 w-4 text-violet-400" />
-                Participants ({room.participants.length})
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <Users className="h-4 w-4 text-violet-400" />
+                  Participants ({room.participants.length})
+                </div>
+                {room.is_host && room.status !== "completed" && (
+                  <button
+                    type="button"
+                    onClick={() => setInviteOpen(true)}
+                    className="text-[11px] font-medium text-indigo-300 hover:text-indigo-200 cursor-pointer"
+                  >
+                    + Invite
+                  </button>
+                )}
               </div>
               <ul className="max-h-36 space-y-2 overflow-y-auto">
-                {room.participants.map((p) => (
-                  <li key={p.user_id} className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-500/25 text-[10px] font-bold text-indigo-200">
-                        {getInitials(p.full_name)}
+                {room.participants.map((p) => {
+                  const pct = p.user_id === userId ? (focusMode ? focusPercentage : undefined) : peerFocusMap[p.user_id];
+                  return (
+                    <li key={p.user_id} className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-500/25 text-[10px] font-bold text-indigo-200">
+                          {getInitials(p.full_name)}
+                        </div>
+                        <span className="truncate text-slate-200">{p.full_name}</span>
                       </div>
-                      <span className="truncate text-slate-200">{p.full_name}</span>
-                    </div>
-                    <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] capitalize text-slate-300">
-                      {p.role}
-                    </span>
-                  </li>
-                ))}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {typeof pct === "number" && (
+                          <span
+                            className={cn(
+                              "rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                              pct >= 85
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : pct >= 65
+                                  ? "bg-indigo-500/20 text-indigo-200"
+                                  : "bg-amber-500/20 text-amber-300"
+                            )}
+                          >
+                            {pct}%
+                          </span>
+                        )}
+                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] capitalize text-slate-300">
+                          {p.role}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </aside>
         )}
       </div>
+
+      <InviteMembersModal
+        open={inviteOpen}
+        sessionId={room.session_id}
+        sessionTitle={room.title}
+        existingParticipantIds={room.participants.map((p) => p.user_id)}
+        onClose={() => setInviteOpen(false)}
+        onInvited={() => {
+          queryClient.invalidateQueries({ queryKey: ["session-room", sessionId] });
+          queryClient.invalidateQueries({ queryKey: ["session-detail", sessionId] });
+          channelRef.current?.send({
+            type: "broadcast",
+            event: "members_updated",
+            payload: {},
+          });
+        }}
+      />
     </div>
   );
 }

@@ -218,3 +218,60 @@ def test_session_room_authorization_and_unguessable_names(client):
     peer_room = client.get(f"/api/v1/sessions/{sid1}/room", headers=peer_h)
     assert peer_room.status_code == 200
     assert peer_room.json()["data"]["room_name"] == r1["room_name"]
+
+
+def test_batch_invite_multiple_members_and_auto_expand(client):
+    host_id, p1_id, p2_id, stranger_id = [str(uuid4()) for _ in range(4)]
+    host_h = _headers(host_id, "bhost@uni.edu", "Host")
+    p1_h = _headers(p1_id, "bp1@uni.edu", "Peer 1")
+    p2_h = _headers(p2_id, "bp2@uni.edu", "Peer 2")
+    stranger_h = _headers(stranger_id, "bstr@uni.edu", "Stranger")
+
+    for h in (host_h, p1_h, p2_h, stranger_h):
+        client.get("/api/v1/auth/me", headers=h)
+
+    # Connect host with both p1 and p2
+    for pid, ph in ((p1_id, p1_h), (p2_id, p2_h)):
+        rid = client.post("/api/v1/connections/request", json={"recipient_id": pid}, headers=host_h).json()["data"]["id"]
+        client.patch(f"/api/v1/connections/requests/{rid}", json={"action": "accept"}, headers=ph)
+
+    # Create session with max_participants=2
+    future_dt = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    sid = client.post(
+        "/api/v1/sessions",
+        json={"title": "Group Study", "topic": "DSA", "scheduled_at": future_dt, "max_participants": 2},
+        headers=host_h,
+    ).json()["data"]["id"]
+
+    # Non-host cannot batch invite
+    assert client.post(f"/api/v1/sessions/{sid}/invite", json={"user_ids": [p1_id]}, headers=p1_h).status_code == 403
+
+    # Cannot invite non-connected user
+    assert client.post(f"/api/v1/sessions/{sid}/invite", json={"user_ids": [stranger_id]}, headers=host_h).status_code == 403
+
+    # Batch invite BOTH p1 and p2 -> auto-expands max_participants to 3!
+    res = client.post(
+        f"/api/v1/sessions/{sid}/invite",
+        json={"user_ids": [p1_id, p2_id], "auto_expand_capacity": True},
+        headers=host_h,
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["added_count"] == 2
+    assert data["already_joined_count"] == 0
+    assert data["session"]["participant_count"] == 3
+    assert data["session"]["max_participants"] == 3
+
+    # Re-inviting is idempotent
+    res2 = client.post(
+        f"/api/v1/sessions/{sid}/invite",
+        json={"user_ids": [p1_id, p2_id]},
+        headers=host_h,
+    )
+    assert res2.status_code == 200
+    assert res2.json()["data"]["added_count"] == 0
+    assert res2.json()["data"]["already_joined_count"] == 2
+
+    # Both newly invited members can enter the room
+    assert client.get(f"/api/v1/sessions/{sid}/room", headers=p1_h).status_code == 200
+    assert client.get(f"/api/v1/sessions/{sid}/room", headers=p2_h).status_code == 200

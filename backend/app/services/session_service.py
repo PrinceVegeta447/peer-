@@ -30,6 +30,8 @@ from app.models.mixins import utcnow
 from app.models.user import Skill, User
 from app.schemas.session import (
     SessionCreateIn,
+    SessionInviteBatchIn,
+    SessionInviteBatchOut,
     SessionJoinRequestIn,
     SessionOut,
     SessionParticipantOut,
@@ -550,6 +552,81 @@ def cancel_session(db: Session, current_user_id: UUID, session_id: UUID) -> Sess
             )
     db.commit()
     return get_session_detail(db, current_user_id, session_id)
+
+
+def invite_members_to_session(
+    db: Session,
+    host_id: UUID,
+    session_id: UUID,
+    payload: SessionInviteBatchIn,
+) -> SessionInviteBatchOut:
+    """Host-only batch invite adding multiple accepted connections to a session room atomically."""
+    s = _load_session_bundle(db, session_id)
+    if s is None:
+        raise AppError("Session not found.", status.HTTP_404_NOT_FOUND, "SESSION_NOT_FOUND")
+    if s.host_id != host_id:
+        raise AppError("Only the session host can invite members.", status.HTTP_403_FORBIDDEN, "FORBIDDEN")
+    if s.status in {SessionStatus.COMPLETED, SessionStatus.CANCELLED}:
+        raise AppError("Cannot invite members to a closed session.", status.HTTP_409_CONFLICT, "SESSION_CLOSED")
+
+    unique_ids = [uid for uid in dict.fromkeys(payload.user_ids) if uid != host_id]
+    if not unique_ids:
+        raise AppError("Select at least one peer to invite.", status.HTTP_400_BAD_REQUEST, "EMPTY_INVITES")
+
+    connected_ids = _get_connected_user_ids(db, host_id)
+    not_connected = [str(uid) for uid in unique_ids if uid not in connected_ids]
+    if not_connected:
+        raise AppError(
+            "You can only directly invite students you are connected with.",
+            status.HTTP_403_FORBIDDEN,
+            "INVITE_NOT_CONNECTED",
+        )
+
+    existing_member_ids = {s.host_id} | {p.user_id for p in s.participants}
+    to_add = [uid for uid in unique_ids if uid not in existing_member_ids]
+    already_joined = len(unique_ids) - len(to_add)
+
+    if to_add:
+        projected_total = len(existing_member_ids) + len(to_add)
+        if projected_total > s.max_participants:
+            if payload.auto_expand_capacity and projected_total <= 50:
+                s.max_participants = projected_total
+            else:
+                raise AppError(
+                    f"Adding {len(to_add)} member(s) exceeds max capacity ({s.max_participants}).",
+                    status.HTTP_400_BAD_REQUEST,
+                    "CAPACITY_EXCEEDED",
+                )
+
+        host_user = db.scalar(select(User).where(User.id == host_id).options(selectinload(User.profile)))
+        host_name = host_user.profile.full_name if host_user and host_user.profile else "A peer"
+
+        for uid in to_add:
+            db.add(
+                SessionParticipant(
+                    session_id=s.id,
+                    user_id=uid,
+                    role=SessionParticipantRole.PARTICIPANT,
+                )
+            )
+            db.add(
+                Notification(
+                    user_id=uid,
+                    type=NotificationType.SESSION_INVITATION,
+                    title="Session room invitation",
+                    body=f"{host_name} invited you to join \"{s.title}\".",
+                    entity_type="session",
+                    entity_id=s.id,
+                )
+            )
+
+        db.commit()
+
+    return SessionInviteBatchOut(
+        added_count=len(to_add),
+        already_joined_count=already_joined,
+        session=get_session_detail(db, host_id, s.id),
+    )
 
 
 def _derive_room_name(session_id: UUID) -> str:

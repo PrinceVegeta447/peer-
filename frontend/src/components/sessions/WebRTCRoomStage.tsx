@@ -16,138 +16,213 @@ import { supabase } from "@/lib/supabase";
 import { cn, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
 
+interface RemotePeer {
+  id: string;
+  name: string;
+  stream: MediaStream;
+  state: RTCPeerConnectionState;
+}
+
 interface WebRTCRoomStageProps {
   sessionId: string;
   displayName: string;
   iceServers: RTCIceServer[];
   isHost: boolean;
+  peerFocusMap?: Record<string, number>;
   onLeave: () => void;
 }
 
-type CallState = "initializing" | "waiting" | "connecting" | "connected" | "error";
+function RemoteVideoTile({
+  peer,
+  focusPct,
+}: {
+  peer: RemotePeer;
+  focusPct?: number;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
 
+  useEffect(() => {
+    if (videoRef.current && peer.stream) {
+      videoRef.current.srcObject = peer.stream;
+    }
+  }, [peer.stream]);
+
+  return (
+    <div className="relative h-full min-h-[200px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0e121b]">
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        className="h-full w-full object-contain"
+      />
+      <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-2 rounded-full bg-black/65 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+        <span>{peer.name}</span>
+        {typeof focusPct === "number" && (
+          <span
+            className={cn(
+              "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+              focusPct >= 85
+                ? "bg-emerald-500/25 text-emerald-300"
+                : focusPct >= 65
+                  ? "bg-indigo-500/25 text-indigo-200"
+                  : "bg-amber-500/25 text-amber-300"
+            )}
+          >
+            {focusPct}% Focus
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Multi-peer PeerLoop WebRTC mesh room (signaled over Supabase Realtime Broadcast).
+ * Best for 2–6 participants; set DAILY_API_KEY in backend/.env for larger SFU group calls.
+ */
 export function WebRTCRoomStage({
   sessionId,
   displayName,
   iceServers,
-  isHost,
+  peerFocusMap = {},
   onLeave,
 }: WebRTCRoomStageProps) {
   const userId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const peerNamesRef = useRef<Map<string, string>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
-  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
-  const [callState, setCallState] = useState<CallState>("initializing");
+  const [remotePeers, setRemotePeers] = useState<RemotePeer[]>([]);
   const [micEnabled, setMicEnabled] = useState(true);
   const [camEnabled, setCamEnabled] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
-  const [remoteName, setRemoteName] = useState<string>("Learning Partner");
-  const [hasRemoteStream, setHasRemoteStream] = useState(false);
+  const [signalingReady, setSignalingReady] = useState(false);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
 
-  const cleanupPeerConnection = useCallback(() => {
-    if (pcRef.current) {
-      pcRef.current.onicecandidate = null;
-      pcRef.current.ontrack = null;
-      pcRef.current.onconnectionstatechange = null;
-      pcRef.current.close();
-      pcRef.current = null;
+  const removePeer = useCallback((peerId: string) => {
+    const pc = pcsRef.current.get(peerId);
+    if (pc) {
+      pc.onicecandidate = null;
+      pc.ontrack = null;
+      pc.onconnectionstatechange = null;
+      pc.close();
+      pcsRef.current.delete(peerId);
     }
-    pendingCandidatesRef.current = [];
-    setHasRemoteStream(false);
+    pendingIceRef.current.delete(peerId);
+    setRemotePeers((prev) => prev.filter((p) => p.id !== peerId));
   }, []);
 
-  const ensurePeerConnection = useCallback(() => {
-    if (pcRef.current) return pcRef.current;
+  const createPeerConnection = useCallback(
+    (peerId: string, peerName?: string) => {
+      if (peerName) peerNamesRef.current.set(peerId, peerName);
+      const existing = pcsRef.current.get(peerId);
+      if (existing) {
+        existing.close();
+        pcsRef.current.delete(peerId);
+      }
 
-    const pc = new RTCPeerConnection({
-      iceServers:
-        iceServers.length > 0
-          ? iceServers
-          : [
-              { urls: "stun:stun.l.google.com:19302" },
-              { urls: "stun:stun1.l.google.com:19302" },
-            ],
-    });
-
-    const stream = localStreamRef.current;
-    if (stream) {
-      stream.getTracks().forEach((track) => {
-        pc.addTrack(track, stream);
+      const pc = new RTCPeerConnection({
+        iceServers:
+          iceServers.length > 0
+            ? iceServers
+            : [
+                { urls: "stun:stun.l.google.com:19302" },
+                { urls: "stun:stun1.l.google.com:19302" },
+              ],
       });
-    }
 
-    pc.onicecandidate = (event) => {
-      if (event.candidate) {
-        channelRef.current?.send({
-          type: "broadcast",
-          event: "webrtc_ice",
-          payload: { from: userId, candidate: event.candidate.toJSON() },
+      const activeVideoTrack = screenStreamRef.current?.getVideoTracks()[0];
+      const stream = localStreamRef.current;
+      if (stream) {
+        stream.getTracks().forEach((track) => {
+          if (track.kind === "video" && activeVideoTrack) {
+            pc.addTrack(activeVideoTrack, screenStreamRef.current!);
+          } else {
+            pc.addTrack(track, stream);
+          }
         });
       }
-    };
 
-    pc.ontrack = (event) => {
-      const [remoteStream] = event.streams;
-      if (remoteVideoRef.current && remoteStream) {
-        remoteVideoRef.current.srcObject = remoteStream;
-        setHasRemoteStream(true);
-        setCallState("connected");
-      }
-    };
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          channelRef.current?.send({
+            type: "broadcast",
+            event: "webrtc_ice",
+            payload: { from: userId, to: peerId, candidate: event.candidate.toJSON() },
+          });
+        }
+      };
 
-    pc.onconnectionstatechange = () => {
-      const state = pc.connectionState;
-      if (state === "connected") {
-        setCallState("connected");
-      } else if (state === "connecting") {
-        setCallState("connecting");
-      } else if (state === "disconnected" || state === "failed") {
-        setCallState("waiting");
-        setHasRemoteStream(false);
-      }
-    };
+      pc.ontrack = (event) => {
+        const [remoteStream] = event.streams;
+        if (!remoteStream) return;
+        const name = peerNamesRef.current.get(peerId) || "Learning Partner";
+        setRemotePeers((prev) => {
+          const exists = prev.find((p) => p.id === peerId);
+          if (exists) {
+            return prev.map((p) =>
+              p.id === peerId ? { ...p, name, stream: remoteStream, state: pc.connectionState } : p
+            );
+          }
+          return [...prev, { id: peerId, name, stream: remoteStream, state: pc.connectionState }];
+        });
+      };
 
-    pcRef.current = pc;
-    return pc;
-  }, [iceServers, userId]);
+      pc.onconnectionstatechange = () => {
+        const state = pc.connectionState;
+        if (state === "failed" || state === "closed") {
+          removePeer(peerId);
+        } else {
+          setRemotePeers((prev) =>
+            prev.map((p) => (p.id === peerId ? { ...p, state } : p))
+          );
+        }
+      };
 
-  const flushPendingCandidates = useCallback(async (pc: RTCPeerConnection) => {
-    while (pendingCandidatesRef.current.length > 0) {
-      const cand = pendingCandidatesRef.current.shift();
+      pcsRef.current.set(peerId, pc);
+      return pc;
+    },
+    [iceServers, removePeer, userId]
+  );
+
+  const flushIce = useCallback(async (peerId: string, pc: RTCPeerConnection) => {
+    const queue = pendingIceRef.current.get(peerId) ?? [];
+    while (queue.length > 0) {
+      const cand = queue.shift();
       if (cand) {
         try {
           await pc.addIceCandidate(new RTCIceCandidate(cand));
         } catch {
-          // Ignore stale candidate errors during renegotiation
+          // Ignore stale candidate
         }
       }
     }
+    pendingIceRef.current.set(peerId, []);
   }, []);
 
-  const createAndSendOffer = useCallback(async () => {
-    const pc = ensurePeerConnection();
-    setCallState("connecting");
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    channelRef.current?.send({
-      type: "broadcast",
-      event: "webrtc_offer",
-      payload: { from: userId, name: displayName, sdp: pc.localDescription },
-    });
-  }, [displayName, ensurePeerConnection, userId]);
+  const sendOfferTo = useCallback(
+    async (peerId: string, peerName?: string) => {
+      const pc = createPeerConnection(peerId, peerName);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      channelRef.current?.send({
+        type: "broadcast",
+        event: "webrtc_offer",
+        payload: { from: userId, to: peerId, name: displayName, sdp: pc.localDescription },
+      });
+    },
+    [createPeerConnection, displayName, userId]
+  );
 
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
-      // Acquire local camera/mic gracefully (fallback to audio-only or receive-only)
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         if (cancelled) {
@@ -174,70 +249,73 @@ export function WebRTCRoomStage({
         }
       }
 
-      if (!supabase) {
-        setCallState("error");
+      if (!supabase || !userId) {
         setMediaNotice("Supabase Realtime is required for peer-to-peer call signaling.");
         return;
       }
 
-      const channel = supabase.channel(`webrtc-room:${sessionId}`, {
+      const channel = supabase.channel(`webrtc-mesh:${sessionId}`, {
         config: { broadcast: { self: false } },
       });
 
       channel
         .on("broadcast", { event: "peer_joined" }, async ({ payload }) => {
-          if (cancelled || payload?.from === userId) return;
-          if (payload?.name) setRemoteName(String(payload.name));
-          // Deterministic offerer: avoid offer glare when both join simultaneously
-          const shouldOffer = isHost || String(userId) > String(payload?.from || "");
-          if (shouldOffer) {
-            cleanupPeerConnection();
-            await createAndSendOffer();
+          const peerId = String(payload?.from || "");
+          if (cancelled || !peerId || peerId === userId) return;
+          const peerName = payload?.name ? String(payload.name) : "Learning Partner";
+          peerNamesRef.current.set(peerId, peerName);
+
+          // Deterministic tie-break prevents glare even with 3+ simultaneous joins
+          if (String(userId) > peerId) {
+            await sendOfferTo(peerId, peerName);
           } else {
-            // Ping back so the designated offerer knows we're already here
             channel.send({
               type: "broadcast",
               event: "peer_ready",
-              payload: { from: userId, name: displayName },
+              payload: { from: userId, to: peerId, name: displayName },
             });
           }
         })
         .on("broadcast", { event: "peer_ready" }, async ({ payload }) => {
-          if (cancelled || payload?.from === userId) return;
-          if (payload?.name) setRemoteName(String(payload.name));
-          const shouldOffer = isHost || String(userId) > String(payload?.from || "");
-          if (shouldOffer) {
-            cleanupPeerConnection();
-            await createAndSendOffer();
+          const peerId = String(payload?.from || "");
+          const target = String(payload?.to || "");
+          if (cancelled || !peerId || peerId === userId || (target && target !== userId)) return;
+          const peerName = payload?.name ? String(payload.name) : "Learning Partner";
+          if (String(userId) > peerId) {
+            await sendOfferTo(peerId, peerName);
           }
         })
         .on("broadcast", { event: "webrtc_offer" }, async ({ payload }) => {
-          if (cancelled || payload?.from === userId || !payload?.sdp) return;
-          if (payload?.name) setRemoteName(String(payload.name));
-          cleanupPeerConnection();
-          const pc = ensurePeerConnection();
-          setCallState("connecting");
+          const peerId = String(payload?.from || "");
+          const target = String(payload?.to || "");
+          if (cancelled || !peerId || peerId === userId || target !== userId || !payload?.sdp) return;
+          const peerName = payload?.name ? String(payload.name) : "Learning Partner";
+
+          const pc = createPeerConnection(peerId, peerName);
           await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-          await flushPendingCandidates(pc);
+          await flushIce(peerId, pc);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           channel.send({
             type: "broadcast",
             event: "webrtc_answer",
-            payload: { from: userId, name: displayName, sdp: pc.localDescription },
+            payload: { from: userId, to: peerId, name: displayName, sdp: pc.localDescription },
           });
         })
         .on("broadcast", { event: "webrtc_answer" }, async ({ payload }) => {
-          if (cancelled || payload?.from === userId || !payload?.sdp) return;
-          if (payload?.name) setRemoteName(String(payload.name));
-          const pc = pcRef.current;
+          const peerId = String(payload?.from || "");
+          const target = String(payload?.to || "");
+          if (cancelled || !peerId || target !== userId || !payload?.sdp) return;
+          const pc = pcsRef.current.get(peerId);
           if (!pc || pc.signalingState === "stable") return;
           await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-          await flushPendingCandidates(pc);
+          await flushIce(peerId, pc);
         })
         .on("broadcast", { event: "webrtc_ice" }, async ({ payload }) => {
-          if (cancelled || payload?.from === userId || !payload?.candidate) return;
-          const pc = pcRef.current;
+          const peerId = String(payload?.from || "");
+          const target = String(payload?.to || "");
+          if (cancelled || !peerId || target !== userId || !payload?.candidate) return;
+          const pc = pcsRef.current.get(peerId);
           if (pc && pc.remoteDescription) {
             try {
               await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
@@ -245,18 +323,20 @@ export function WebRTCRoomStage({
               // Ignore late candidate
             }
           } else {
-            pendingCandidatesRef.current.push(payload.candidate);
+            const list = pendingIceRef.current.get(peerId) ?? [];
+            list.push(payload.candidate);
+            pendingIceRef.current.set(peerId, list);
           }
         })
         .on("broadcast", { event: "peer_left" }, ({ payload }) => {
-          if (payload?.from === userId) return;
-          cleanupPeerConnection();
-          setCallState("waiting");
-          toast.info("Your learning partner left the call.");
+          const peerId = String(payload?.from || "");
+          if (!peerId || peerId === userId) return;
+          removePeer(peerId);
+          toast.info(`${peerNamesRef.current.get(peerId) || "A member"} left the room.`);
         })
         .subscribe((status) => {
           if (status === "SUBSCRIBED" && !cancelled) {
-            setCallState("waiting");
+            setSignalingReady(true);
             channel.send({
               type: "broadcast",
               event: "peer_joined",
@@ -281,21 +361,12 @@ export function WebRTCRoomStage({
         supabase.removeChannel(channelRef.current);
       }
       channelRef.current = null;
-      cleanupPeerConnection();
+      Array.from(pcsRef.current.keys()).forEach((id) => removePeer(id));
       screenStreamRef.current?.getTracks().forEach((t) => t.stop());
       localStreamRef.current?.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
     };
-  }, [
-    sessionId,
-    userId,
-    displayName,
-    isHost,
-    ensurePeerConnection,
-    cleanupPeerConnection,
-    createAndSendOffer,
-    flushPendingCandidates,
-  ]);
+  }, [sessionId, userId, displayName, createPeerConnection, flushIce, removePeer, sendOfferTo]);
 
   const toggleMic = () => {
     const tracks = localStreamRef.current?.getAudioTracks() ?? [];
@@ -325,9 +396,11 @@ export function WebRTCRoomStage({
     setIsScreenSharing(false);
 
     const camTrack = localStreamRef.current?.getVideoTracks()[0] ?? null;
-    const sender = pcRef.current?.getSenders().find((s) => s.track?.kind === "video");
-    if (sender && camTrack) {
-      await sender.replaceTrack(camTrack);
+    for (const pc of pcsRef.current.values()) {
+      const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+      if (sender && camTrack) {
+        await sender.replaceTrack(camTrack);
+      }
     }
     if (localVideoRef.current && localStreamRef.current) {
       localVideoRef.current.srcObject = localStreamRef.current;
@@ -345,13 +418,14 @@ export function WebRTCRoomStage({
       screenStreamRef.current = displayStream;
       setIsScreenSharing(true);
 
-      const pc = ensurePeerConnection();
-      const sender = pc.getSenders().find((s) => s.track?.kind === "video");
-      if (sender) {
-        await sender.replaceTrack(screenTrack);
-      } else {
-        pc.addTrack(screenTrack, displayStream);
-        await createAndSendOffer();
+      for (const [peerId, pc] of pcsRef.current.entries()) {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (sender) {
+          await sender.replaceTrack(screenTrack);
+        } else {
+          pc.addTrack(screenTrack, displayStream);
+          await sendOfferTo(peerId);
+        }
       }
       if (localVideoRef.current) localVideoRef.current.srcObject = displayStream;
       screenTrack.onended = () => {
@@ -363,60 +437,58 @@ export function WebRTCRoomStage({
   };
 
   const handleReconnect = () => {
-    cleanupPeerConnection();
-    setCallState("waiting");
+    Array.from(pcsRef.current.keys()).forEach((id) => removePeer(id));
     channelRef.current?.send({
       type: "broadcast",
       event: "peer_joined",
       payload: { from: userId, name: displayName },
     });
-    toast.info("Sent reconnect signal to your partner.");
+    toast.info("Sent reconnect signal to room members.");
   };
+
+  const gridClass =
+    remotePeers.length <= 1
+      ? "grid-cols-1"
+      : remotePeers.length === 2
+        ? "grid-cols-1 md:grid-cols-2"
+        : "grid-cols-1 sm:grid-cols-2";
 
   return (
     <div className="relative flex h-full w-full flex-col bg-[#07090f]">
-      {/* Remote video canvas */}
+      {/* Multi-peer video grid */}
       <div className="relative flex flex-1 items-center justify-center overflow-hidden p-4">
-        <video
-          ref={remoteVideoRef}
-          autoPlay
-          playsInline
-          className={cn(
-            "h-full w-full rounded-2xl bg-[#0e121b] object-contain transition-opacity",
-            hasRemoteStream ? "opacity-100" : "opacity-0"
-          )}
-        />
-
-        {!hasRemoteStream && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+        {remotePeers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center p-6 text-center">
             <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600/30 to-violet-600/30 ring-2 ring-indigo-500/40">
-              <span className="text-2xl font-bold text-indigo-200">
-                {getInitials(remoteName)}
-              </span>
-              {callState === "waiting" && (
+              <span className="text-2xl font-bold text-indigo-200">{getInitials(displayName)}</span>
+              {signalingReady && (
                 <span className="absolute inset-0 animate-ping rounded-full border border-indigo-400/35" />
               )}
             </div>
             <h2 className="mt-5 text-lg font-semibold text-white">
-              {callState === "connected"
-                ? "Connected"
-                : callState === "connecting"
-                  ? `Connecting to ${remoteName}…`
-                  : callState === "initializing"
-                    ? "Starting camera & audio…"
-                    : callState === "error"
-                      ? "Signaling unavailable"
-                      : "Waiting for your learning partner to join…"}
+              {signalingReady
+                ? "Waiting for members to join…"
+                : "Starting camera & signaling…"}
             </h2>
             <p className="mt-1.5 max-w-md text-xs text-slate-400">
-              Native PeerLoop WebRTC room — encrypted peer-to-peer video, audio, and screen share.
-              No external apps or logins required.
+              Native PeerLoop WebRTC mesh room — supports multiple learners with live video,
+              audio, screen sharing, and real-time focus sync.
             </p>
             {mediaNotice && (
               <p className="mt-3 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] text-amber-300">
                 {mediaNotice}
               </p>
             )}
+          </div>
+        ) : (
+          <div className={cn("grid h-full w-full gap-3", gridClass)}>
+            {remotePeers.map((peer) => (
+              <RemoteVideoTile
+                key={peer.id}
+                peer={peer}
+                focusPct={peerFocusMap[peer.id]}
+              />
+            ))}
           </div>
         )}
 
@@ -425,22 +497,16 @@ export function WebRTCRoomStage({
           <Wifi
             className={cn(
               "h-3.5 w-3.5",
-              callState === "connected"
-                ? "text-emerald-400"
-                : callState === "connecting"
-                  ? "text-amber-400"
-                  : "text-slate-400"
+              remotePeers.length > 0 ? "text-emerald-400" : signalingReady ? "text-indigo-400" : "text-slate-400"
             )}
           />
-          {callState === "connected"
-            ? `P2P Connected • ${remoteName}`
-            : callState === "connecting"
-              ? "Connecting…"
-              : "Peer-to-Peer Ready"}
+          {remotePeers.length > 0
+            ? `P2P Connected • ${remotePeers.length + 1} in room`
+            : "Peer-to-Peer Mesh Ready"}
         </div>
 
         {/* Local Picture-in-Picture preview */}
-        <div className="absolute bottom-20 right-6 h-32 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#121620] shadow-xl sm:h-36 sm:w-56">
+        <div className="absolute bottom-20 right-6 h-28 w-40 overflow-hidden rounded-xl border border-white/15 bg-[#121620] shadow-xl sm:h-36 sm:w-52">
           <video
             ref={localVideoRef}
             autoPlay
@@ -454,7 +520,7 @@ export function WebRTCRoomStage({
           />
           {!camEnabled && !isScreenSharing && (
             <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-200">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-200">
                 {getInitials(displayName)}
               </div>
               <span className="text-[10px]">Camera off</span>
@@ -466,7 +532,7 @@ export function WebRTCRoomStage({
         </div>
       </div>
 
-      {/* Bottom studio controls */}
+      {/* Studio Controls */}
       <div className="flex h-16 shrink-0 items-center justify-center gap-2.5 border-t border-white/10 bg-[#121620] px-4">
         <Button
           type="button"
@@ -515,7 +581,7 @@ export function WebRTCRoomStage({
           variant="secondary"
           size="icon"
           onClick={handleReconnect}
-          title="Reconnect call"
+          title="Reconnect peers"
           className="h-11 w-11 rounded-full border-white/10 bg-white/10 text-white hover:bg-white/20"
         >
           <RefreshCw className="h-4 w-4" />
