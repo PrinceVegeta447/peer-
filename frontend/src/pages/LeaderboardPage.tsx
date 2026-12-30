@@ -4,10 +4,13 @@ import { Award, Star, Trophy } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, Skeleton } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { cn, getInitials } from "@/lib/utils";
 import { api } from "@/services/api";
+import { useAuthStore } from "@/stores/authStore";
 
 export function LeaderboardPage() {
+  const currentUserId = useAuthStore((s) => s.profile?.id || s.supabaseUser?.id || "");
   const query = useQuery({
     queryKey: ["leaderboard"],
     queryFn: () => api.getLeaderboard(50),
@@ -37,9 +40,16 @@ export function LeaderboardPage() {
           <Skeleton className="h-64 rounded-2xl" />
         </div>
       ) : query.isError ? (
-        <Card className="p-8 text-center text-sm text-[var(--destructive)]">
-          Could not load leaderboard data.
-        </Card>
+        <QueryErrorState
+          title="Could not load leaderboard"
+          message={
+            query.error instanceof Error
+              ? query.error.message
+              : "Please check your connection and try again."
+          }
+          onRetry={() => query.refetch()}
+          isRetrying={query.isFetching}
+        />
       ) : rows.length === 0 ? (
         <Card className="py-16 text-center text-sm text-[var(--muted-fg)]">
           No students ranked yet. Complete a profile or learning session to earn XP!
@@ -101,10 +111,15 @@ export function LeaderboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((entry) => (
+                {rows.map((entry) => {
+                  const isMe = entry.user_id === currentUserId;
+                  return (
                   <tr
                     key={entry.user_id}
-                    className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--surface-muted)]/30"
+                    className={cn(
+                      "border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--surface-muted)]/30",
+                      isMe && "bg-[var(--accent-soft)]/30"
+                    )}
                   >
                     <td className="px-4 py-3 font-semibold text-[var(--muted-fg)]">
                       #{entry.rank}
@@ -114,11 +129,22 @@ export function LeaderboardPage() {
                         to={`/students/${entry.user_id}`}
                         className="flex items-center gap-2.5 font-medium text-[var(--fg)] hover:text-[var(--primary)]"
                       >
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--primary)]">
-                          {getInitials(entry.full_name)}
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--primary)]">
+                          {entry.avatar_url ? (
+                            <img
+                              src={entry.avatar_url}
+                              alt={entry.full_name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            getInitials(entry.full_name)
+                          )}
                         </div>
                         <div>
-                          <p>{entry.full_name}</p>
+                          <p className="inline-flex items-center gap-1.5">
+                            {entry.full_name}
+                            {isMe && <Badge className="text-[10px]">You</Badge>}
+                          </p>
                           {entry.college && (
                             <p className="text-[11px] font-normal text-[var(--muted-fg)]">
                               {entry.college}
@@ -138,7 +164,8 @@ export function LeaderboardPage() {
                       {entry.total_xp}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </Card>

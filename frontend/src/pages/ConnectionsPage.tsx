@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { cn, getInitials } from "@/lib/utils";
 import { api } from "@/services/api";
 
@@ -86,7 +87,7 @@ export function ConnectionsPage() {
         </p>
       </div>
 
-      <div className="flex gap-2 border-b border-[var(--border)]">
+      <div className="flex gap-2 overflow-x-auto border-b border-[var(--border)]">
         {[
           { key: "connections" as Tab, label: `Connected (${connections.length})` },
           { key: "incoming" as Tab, label: `Incoming (${incoming.length})` },
@@ -97,7 +98,7 @@ export function ConnectionsPage() {
             type="button"
             onClick={() => setTab(item.key)}
             className={cn(
-              "border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer",
+              "whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer",
               tab === item.key
                 ? "border-[var(--primary)] text-[var(--primary)]"
                 : "border-transparent text-[var(--muted-fg)] hover:text-[var(--fg)]"
@@ -113,6 +114,20 @@ export function ConnectionsPage() {
           <Skeleton className="h-20 rounded-2xl" />
           <Skeleton className="h-20 rounded-2xl" />
         </div>
+      ) : connectionsQuery.isError || requestsQuery.isError ? (
+        <QueryErrorState
+          title="Could not load connections"
+          message={
+            (connectionsQuery.error || requestsQuery.error) instanceof Error
+              ? ((connectionsQuery.error || requestsQuery.error) as Error).message
+              : "Please check your connection and try again."
+          }
+          onRetry={() => {
+            connectionsQuery.refetch();
+            requestsQuery.refetch();
+          }}
+          isRetrying={connectionsQuery.isFetching || requestsQuery.isFetching}
+        />
       ) : tab === "connections" ? (
         connections.length === 0 ? (
           <Card className="py-14 text-center">
@@ -132,8 +147,16 @@ export function ConnectionsPage() {
                 className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-sm font-bold text-[var(--primary)]">
-                    {getInitials(conn.peer.full_name)}
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--accent-soft)] text-sm font-bold text-[var(--primary)]">
+                    {conn.peer.avatar_url ? (
+                      <img
+                        src={conn.peer.avatar_url}
+                        alt={conn.peer.full_name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      getInitials(conn.peer.full_name)
+                    )}
                   </div>
                   <div>
                     <Link

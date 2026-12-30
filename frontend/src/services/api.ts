@@ -94,8 +94,15 @@ async function request<T>(
 
   if (!response.ok) {
     const err = (payload as ApiErrorPayload | null)?.error;
+    const retryAfter = response.headers.get("Retry-After");
+    const defaultMsg =
+      response.status === 429
+        ? `Too many requests. Please wait ${retryAfter || "a few"} seconds and try again.`
+        : response.status >= 500
+          ? "The server ran into a temporary issue. Please try again in a moment."
+          : `Request failed with status ${response.status}`;
     throw new ApiClientError(
-      err?.message || `Request failed with status ${response.status}`,
+      err?.message || defaultMsg,
       response.status,
       err?.code || `HTTP_${response.status}`,
       err?.details

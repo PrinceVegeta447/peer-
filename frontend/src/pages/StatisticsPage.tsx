@@ -16,6 +16,7 @@ import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
 import { StreakGoalCard } from "@/components/dashboard/StreakGoalCard";
 import { Badge } from "@/components/ui/badge";
 import { Card, Skeleton } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 
@@ -27,18 +28,40 @@ export function StatisticsPage() {
 
   if (query.isLoading) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-56" />
-        <Skeleton className="h-72 rounded-2xl" />
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-9 w-64" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-24 rounded-2xl" />
+          ))}
+        </div>
+        <div className="grid gap-5 lg:grid-cols-12">
+          <Skeleton className="h-60 rounded-2xl lg:col-span-4" />
+          <Skeleton className="h-60 rounded-2xl lg:col-span-8" />
+        </div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-72 rounded-2xl" />
+        </div>
       </div>
     );
   }
 
   if (query.isError || !query.data) {
     return (
-      <Card className="p-8 text-center text-sm text-[var(--destructive)]">
-        Could not load learning statistics.
-      </Card>
+      <QueryErrorState
+        title="Could not load learning statistics"
+        message={
+          query.error instanceof Error
+            ? query.error.message
+            : "Please verify your connection and try again."
+        }
+        onRetry={() => query.refetch()}
+        isRetrying={query.isFetching}
+      />
     );
   }
 

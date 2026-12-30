@@ -14,9 +14,12 @@ from app.models.user import Skill, User
 from scripts.seed_demo_data import seed_database
 
 
-def test_security_headers_attached():
+def test_security_headers_attached(monkeypatch):
+    monkeypatch.setattr(
+        "app.middleware.security.get_settings",
+        lambda: Settings(ENVIRONMENT="production"),
+    )
     app = create_application()
-    app.dependency_overrides[get_settings] = lambda: Settings(ENVIRONMENT="test")
     client = TestClient(app)
 
     res = client.get("/health")
@@ -24,6 +27,9 @@ def test_security_headers_attached():
     assert res.headers["X-Content-Type-Options"] == "nosniff"
     assert res.headers["X-Frame-Options"] == "DENY"
     assert res.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert res.headers["Cross-Origin-Opener-Policy"] == "same-origin"
+    assert res.headers["X-Permitted-Cross-Domain-Policies"] == "none"
+    assert "max-age=31536000" in res.headers["Strict-Transport-Security"]
 
 
 def test_rate_limiter_blocks_excessive_mutating_requests(monkeypatch):
@@ -41,13 +47,31 @@ def test_rate_limiter_blocks_excessive_mutating_requests(monkeypatch):
     def echo():
         return {"ok": True}
 
+    @mini.get("/api/v1/profiles/{user_id}/portfolio")
+    def portfolio(user_id: str):
+        return {"user_id": user_id}
+
     client = TestClient(mini)
-    assert client.post("/api/v1/echo").status_code == 200
-    assert client.post("/api/v1/echo").status_code == 200
-    limited = client.post("/api/v1/echo")
+    r1 = client.post("/api/v1/echo", headers={"X-Forwarded-For": "1.2.3.4, 10.0.0.1"})
+    assert r1.status_code == 200
+    assert r1.headers["X-RateLimit-Limit"] == "2"
+    assert r1.headers["X-RateLimit-Remaining"] == "1"
+
+    assert client.post("/api/v1/echo", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 200
+    limited = client.post("/api/v1/echo", headers={"X-Forwarded-For": "1.2.3.4"})
     assert limited.status_code == 429
     assert limited.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
     assert "Retry-After" in limited.headers
+    assert limited.headers["X-RateLimit-Remaining"] == "0"
+
+    # A different client IP behind the same reverse proxy is NOT blocked
+    other_ip = client.post("/api/v1/echo", headers={"X-Forwarded-For": "5.6.7.8"})
+    assert other_ip.status_code == 200
+
+    # Public portfolio GET endpoint is also rate-limited
+    assert client.get("/api/v1/profiles/abc/portfolio", headers={"X-Forwarded-For": "9.9.9.9"}).status_code == 200
+    assert client.get("/api/v1/profiles/abc/portfolio", headers={"X-Forwarded-For": "9.9.9.9"}).status_code == 200
+    assert client.get("/api/v1/profiles/abc/portfolio", headers={"X-Forwarded-For": "9.9.9.9"}).status_code == 429
 
 
 def test_seed_demo_data_is_idempotent_and_marks_demo_users():

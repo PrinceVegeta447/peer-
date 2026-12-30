@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Compass, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Compass, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { StudentMatchCard } from "@/components/matching/StudentMatchCard";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { api } from "@/services/api";
 import type { MatchStudent } from "@/types/matching";
 import type { LearningMode, TimeSlot } from "@/types/profile";
@@ -71,6 +72,18 @@ export function ExplorePage() {
   };
 
   const data = query.data;
+  const hasFilters = Boolean(
+    q.trim() || skill.trim() || college.trim() || language.trim() || availability || learningMode
+  );
+  const clearFilters = () => {
+    setQ("");
+    setSkill("");
+    setCollege("");
+    setLanguage("");
+    setAvailability("");
+    setLearningMode("");
+    setPage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -104,6 +117,7 @@ export function ExplorePage() {
           </div>
           <select
             value={sort}
+            aria-label="Sort students"
             onChange={(e) => setSort(e.target.value as "compatibility" | "rating" | "recent")}
             className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--fg)]"
           >
@@ -140,6 +154,7 @@ export function ExplorePage() {
           />
           <select
             value={availability}
+            aria-label="Filter by availability"
             onChange={(e) => {
               setAvailability(e.target.value as TimeSlot | "");
               setPage(1);
@@ -154,6 +169,7 @@ export function ExplorePage() {
           </select>
           <select
             value={learningMode}
+            aria-label="Filter by learning mode"
             onChange={(e) => {
               setLearningMode(e.target.value as LearningMode | "");
               setPage(1);
@@ -166,6 +182,14 @@ export function ExplorePage() {
             <option value="both">Both</option>
           </select>
         </div>
+        {hasFilters && (
+          <div className="flex justify-end">
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear filters
+            </Button>
+          </div>
+        )}
       </Card>
 
       {query.isLoading ? (
@@ -175,10 +199,16 @@ export function ExplorePage() {
           ))}
         </div>
       ) : query.isError ? (
-        <Card className="p-8 text-center text-sm text-[var(--destructive)]">
-          Could not load students. Verify the FastAPI server and PostgreSQL database are configured
-          and running.
-        </Card>
+        <QueryErrorState
+          title="Could not load students"
+          message={
+            query.error instanceof Error
+              ? query.error.message
+              : "Please check your connection and try again."
+          }
+          onRetry={() => query.refetch()}
+          isRetrying={query.isFetching}
+        />
       ) : !data || data.items.length === 0 ? (
         <Card className="py-16 text-center">
           <Compass className="mx-auto h-8 w-8 text-[var(--muted-fg)]" />
@@ -186,6 +216,12 @@ export function ExplorePage() {
           <p className="mt-1 text-sm text-[var(--muted-fg)]">
             Adjust your search terms or clear filters to explore more peers.
           </p>
+          {hasFilters && (
+            <Button type="button" variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear filters
+            </Button>
+          )}
         </Card>
       ) : (
         <>

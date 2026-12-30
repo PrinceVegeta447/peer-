@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Sparkles, Users } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, RotateCcw, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { StudentMatchCard } from "@/components/matching/StudentMatchCard";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { MatchMode, MatchStudent } from "@/types/matching";
@@ -67,6 +68,13 @@ export function MatchesPage() {
   };
 
   const data = matchesQuery.data;
+  const hasFilters = Boolean(skill.trim() || language.trim() || learningMode);
+  const clearFilters = () => {
+    setSkill("");
+    setLanguage("");
+    setLearningMode("");
+    setPage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -143,6 +151,7 @@ export function MatchesPage() {
           />
           <select
             value={learningMode}
+            aria-label="Filter by learning mode"
             onChange={(e) => {
               setLearningMode(e.target.value as LearningMode | "");
               setPage(1);
@@ -155,6 +164,14 @@ export function MatchesPage() {
             <option value="both">Both</option>
           </select>
         </div>
+        {hasFilters && (
+          <div className="mt-3 flex justify-end">
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear filters
+            </Button>
+          </div>
+        )}
       </Card>
 
       {matchesQuery.isLoading ? (
@@ -164,10 +181,16 @@ export function MatchesPage() {
           ))}
         </div>
       ) : matchesQuery.isError ? (
-        <Card className="p-8 text-center text-sm text-[var(--destructive)]">
-          Could not load recommendations. Verify the FastAPI server and PostgreSQL database are
-          configured and running.
-        </Card>
+        <QueryErrorState
+          title="Could not load partner matches"
+          message={
+            matchesQuery.error instanceof Error
+              ? matchesQuery.error.message
+              : "Please check your connection and try again."
+          }
+          onRetry={() => matchesQuery.refetch()}
+          isRetrying={matchesQuery.isFetching}
+        />
       ) : !data || data.items.length === 0 ? (
         <Card className="py-16 text-center">
           <Sparkles className="mx-auto h-8 w-8 text-[var(--muted-fg)]" />
@@ -175,6 +198,12 @@ export function MatchesPage() {
           <p className="mt-1 text-sm text-[var(--muted-fg)]">
             Try clearing filters, switching modes, or adding more skills in Settings.
           </p>
+          {hasFilters && (
+            <Button type="button" variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear filters
+            </Button>
+          )}
         </Card>
       ) : (
         <>

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Link, Outlet, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
   Bell,
@@ -21,6 +22,7 @@ import { NotificationBell } from "@/components/messaging/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { PeerLoopLogo } from "@/components/ui/logo";
 import { cn, getInitials } from "@/lib/utils";
+import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
 
 const sidebarNav = [
@@ -41,7 +43,21 @@ export function AppLayout() {
   const navigate = useNavigate();
   const { profile, supabaseUser, signOut } = useAuthStore();
 
+  const myProfileQuery = useQuery({
+    queryKey: ["my-profile"],
+    queryFn: api.getMyProfile,
+    enabled: Boolean(profile || supabaseUser),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const avatarUrl =
+    myProfileQuery.data?.avatar_url ||
+    (supabaseUser?.user_metadata?.avatar_url as string | undefined) ||
+    null;
+
   const displayName =
+    myProfileQuery.data?.full_name ||
     profile?.full_name ||
     (supabaseUser?.user_metadata?.full_name as string | undefined) ||
     supabaseUser?.email ||
@@ -102,9 +118,21 @@ export function AppLayout() {
         </nav>
 
         <div className="border-t border-[var(--border)] p-3">
-          <div className="mb-2 flex items-center gap-3 rounded-lg px-2 py-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--primary)]">
-              {getInitials(displayName)}
+          <Link
+            to="/settings"
+            onClick={() => setSidebarOpen(false)}
+            className="mb-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-[var(--surface-muted)]"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--primary)]">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                getInitials(displayName)
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-[var(--fg)]">{displayName}</p>
@@ -112,7 +140,7 @@ export function AppLayout() {
                 {profile?.email || supabaseUser?.email || ""}
               </p>
             </div>
-          </div>
+          </Link>
           <Button
             variant="ghost"
             size="sm"
@@ -127,15 +155,17 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[var(--border)] bg-[var(--bg)]/85 px-4 backdrop-blur-md sm:px-6">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation"
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
+          <div className="flex items-center gap-2 lg:hidden">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+            <PeerLoopLogo to="/dashboard" />
+          </div>
           <div className="hidden text-xs font-medium text-[var(--muted-fg)] lg:block">
             PeerLoop Student Workspace
           </div>

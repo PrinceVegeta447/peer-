@@ -8,6 +8,7 @@ import { SessionCalendarView } from "@/components/sessions/SessionCalendarView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { SessionStatus } from "@/types/session";
@@ -85,9 +86,16 @@ export function SessionsPage() {
           <Skeleton className="h-28 rounded-2xl" />
         </div>
       ) : query.isError ? (
-        <Card className="p-8 text-center text-sm text-[var(--destructive)]">
-          Could not load sessions. Ensure FastAPI and PostgreSQL are running.
-        </Card>
+        <QueryErrorState
+          title="Could not load learning sessions"
+          message={
+            query.error instanceof Error
+              ? query.error.message
+              : "Please check your connection and try again."
+          }
+          onRetry={() => query.refetch()}
+          isRetrying={query.isFetching}
+        />
       ) : tab === "calendar" ? (
         <SessionCalendarView sessions={sessions} />
       ) : sessions.length === 0 ? (

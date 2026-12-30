@@ -31,6 +31,7 @@ import { ShareCardModal } from "@/components/profiles/ShareCardModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { getInitials } from "@/lib/utils";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
@@ -109,44 +110,73 @@ export function DashboardPage() {
       </div>
 
       {/* Real Stats Row */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
-            <Clock className="h-3.5 w-3.5 text-[var(--primary)]" />
-            Learning Hours
-          </p>
-          <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
-            {analytics ? `${analytics.total_learning_hours}h` : "—"}
-          </p>
-        </Card>
-        <Card className="p-5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
-            <Calendar className="h-3.5 w-3.5 text-[var(--primary)]" />
-            Sessions Completed
-          </p>
-          <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
-            {analytics ? analytics.sessions_completed : "—"}
-          </p>
-        </Card>
-        <Card className="p-5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
-            <Users className="h-3.5 w-3.5 text-[var(--primary)]" />
-            Connections
-          </p>
-          <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
-            {analytics ? analytics.connections_count : "—"}
-          </p>
-        </Card>
-        <Card className="p-5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
-            <Award className="h-3.5 w-3.5 text-[var(--primary)]" />
-            XP Earned
-          </p>
-          <p className="mt-2 text-2xl font-bold text-[var(--primary)]">
-            {analytics ? `${analytics.total_xp} XP` : "—"}
-          </p>
-        </Card>
-      </div>
+      {analyticsQuery.isError ? (
+        <QueryErrorState
+          title="Unable to load dashboard analytics"
+          message={
+            analyticsQuery.error instanceof Error
+              ? analyticsQuery.error.message
+              : "Could not reach the PeerLoop API. Please retry."
+          }
+          onRetry={() => analyticsQuery.refetch()}
+          isRetrying={analyticsQuery.isFetching}
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="p-5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+              <Clock className="h-3.5 w-3.5 text-[var(--primary)]" />
+              Learning Hours
+            </p>
+            {analyticsQuery.isLoading ? (
+              <Skeleton className="mt-2.5 h-8 w-20" />
+            ) : (
+              <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
+                {analytics ? `${analytics.total_learning_hours}h` : "0h"}
+              </p>
+            )}
+          </Card>
+          <Card className="p-5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+              <Calendar className="h-3.5 w-3.5 text-[var(--primary)]" />
+              Sessions Completed
+            </p>
+            {analyticsQuery.isLoading ? (
+              <Skeleton className="mt-2.5 h-8 w-16" />
+            ) : (
+              <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
+                {analytics ? analytics.sessions_completed : 0}
+              </p>
+            )}
+          </Card>
+          <Card className="p-5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+              <Users className="h-3.5 w-3.5 text-[var(--primary)]" />
+              Connections
+            </p>
+            {analyticsQuery.isLoading ? (
+              <Skeleton className="mt-2.5 h-8 w-16" />
+            ) : (
+              <p className="mt-2 text-2xl font-bold text-[var(--fg)]">
+                {analytics ? analytics.connections_count : 0}
+              </p>
+            )}
+          </Card>
+          <Card className="p-5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-fg)]">
+              <Award className="h-3.5 w-3.5 text-[var(--primary)]" />
+              XP Earned
+            </p>
+            {analyticsQuery.isLoading ? (
+              <Skeleton className="mt-2.5 h-8 w-24" />
+            ) : (
+              <p className="mt-2 text-2xl font-bold text-[var(--primary)]">
+                {analytics ? `${analytics.total_xp} XP` : "0 XP"}
+              </p>
+            )}
+          </Card>
+        </div>
+      )}
 
       {/* Profile completion callout */}
       {student && student.completion_percentage < 100 && (
@@ -287,7 +317,12 @@ export function DashboardPage() {
               View all
             </Link>
           </div>
-          {analytics && analytics.upcoming_sessions.length > 0 ? (
+          {analyticsQuery.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 rounded-lg" />
+              <Skeleton className="h-12 rounded-lg" />
+            </div>
+          ) : analytics && analytics.upcoming_sessions.length > 0 ? (
             <ul className="space-y-2 text-xs">
               {analytics.upcoming_sessions.map((s) => (
                 <li key={s.id} className="rounded-lg border border-[var(--border)] p-2.5">
@@ -318,7 +353,12 @@ export function DashboardPage() {
               Inbox
             </Link>
           </div>
-          {analytics && analytics.recent_messages.length > 0 ? (
+          {analyticsQuery.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 rounded-lg" />
+              <Skeleton className="h-12 rounded-lg" />
+            </div>
+          ) : analytics && analytics.recent_messages.length > 0 ? (
             <ul className="space-y-2 text-xs">
               {analytics.recent_messages.map((c) => (
                 <li key={c.id} className="rounded-lg border border-[var(--border)] p-2.5">
@@ -350,7 +390,12 @@ export function DashboardPage() {
               All
             </Link>
           </div>
-          {analytics && analytics.recent_notifications.length > 0 ? (
+          {analyticsQuery.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 rounded-lg" />
+              <Skeleton className="h-12 rounded-lg" />
+            </div>
+          ) : analytics && analytics.recent_notifications.length > 0 ? (
             <ul className="space-y-2 text-xs">
               {analytics.recent_notifications.slice(0, 4).map((n) => (
                 <li key={n.id} className="rounded-lg border border-[var(--border)] p-2.5">

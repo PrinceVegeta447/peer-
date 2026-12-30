@@ -85,16 +85,27 @@ export function PublicLayout() {
         {mobileOpen && (
           <div className="border-t border-[var(--border)] bg-[var(--surface)] px-4 py-4 md:hidden">
             <div className="flex flex-col gap-3">
-              {navLinks.map((item) => (
-                <a
-                  key={item.to}
-                  href={item.to}
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--fg)] hover:bg-[var(--surface-muted)]"
-                >
-                  {item.label}
-                </a>
-              ))}
+              {navLinks.map((item) =>
+                item.to.startsWith("/#") ? (
+                  <a
+                    key={item.to}
+                    href={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--fg)] hover:bg-[var(--surface-muted)]"
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--fg)] hover:bg-[var(--surface-muted)]"
+                  >
+                    {item.label}
+                  </Link>
+                )
+              )}
               <div className="mt-2 flex flex-col gap-2 border-t border-[var(--border)] pt-3">
                 {session ? (
                   <Link to="/dashboard" onClick={() => setMobileOpen(false)}>

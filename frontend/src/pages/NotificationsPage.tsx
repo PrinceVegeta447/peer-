@@ -7,20 +7,26 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/QueryErrorState";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { NotificationItem } from "@/types/messaging";
 
 function linkForNotification(n: NotificationItem): string | null {
   if (n.entity_type === "session" && n.entity_id) return `/sessions/${n.entity_id}`;
-  if (n.entity_type === "conversation") return `/messages`;
+  if (n.entity_type === "conversation") {
+    return n.entity_id ? `/messages?c=${encodeURIComponent(n.entity_id)}` : `/messages`;
+  }
   if (n.entity_type === "connection_request") return `/connections`;
+  if (n.entity_type === "achievement") return `/statistics`;
   return null;
 }
 
 export function NotificationsPage() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [markingId, setMarkingId] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
   const query = useQuery({
     queryKey: ["notifications"],
@@ -28,21 +34,27 @@ export function NotificationsPage() {
   });
 
   const handleMarkRead = async (id: string) => {
+    setMarkingId(id);
     try {
       await api.markNotificationRead(id);
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not mark notification read.");
+    } finally {
+      setMarkingId(null);
     }
   };
 
   const handleReadAll = async () => {
+    setMarkingAll(true);
     try {
       await api.markAllNotificationsRead();
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       toast.success("All notifications marked as read.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update notifications.");
+    } finally {
+      setMarkingAll(false);
     }
   };
 
@@ -67,7 +79,7 @@ export function NotificationsPage() {
         </div>
 
         {unreadCount > 0 && (
-          <Button variant="outline" size="sm" onClick={handleReadAll}>
+          <Button variant="outline" size="sm" isLoading={markingAll} onClick={handleReadAll}>
             <CheckCheck className="h-4 w-4" />
             Mark all as read ({unreadCount})
           </Button>
@@ -98,9 +110,16 @@ export function NotificationsPage() {
           <Skeleton className="h-20 rounded-2xl" />
         </div>
       ) : query.isError ? (
-        <Card className="p-8 text-center text-sm text-[var(--destructive)]">
-          Could not load notifications.
-        </Card>
+        <QueryErrorState
+          title="Could not load notifications"
+          message={
+            query.error instanceof Error
+              ? query.error.message
+              : "Please check your connection and try again."
+          }
+          onRetry={() => query.refetch()}
+          isRetrying={query.isFetching}
+        />
       ) : items.length === 0 ? (
         <Card className="py-16 text-center text-sm text-[var(--muted-fg)]">
           {filter === "unread" ? "No unread notifications." : "No notifications yet."}
@@ -139,7 +158,12 @@ export function NotificationsPage() {
                     </Link>
                   )}
                   {!n.is_read && (
-                    <Button variant="ghost" size="sm" onClick={() => handleMarkRead(n.id)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      isLoading={markingId === n.id}
+                      onClick={() => handleMarkRead(n.id)}
+                    >
                       Mark read
                     </Button>
                   )}
