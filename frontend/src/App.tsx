@@ -6,15 +6,19 @@ import { Toaster } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { AboutPage } from "@/pages/AboutPage";
+import { ConnectionsPage } from "@/pages/ConnectionsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
+import { ExplorePage } from "@/pages/ExplorePage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { MatchesPage } from "@/pages/MatchesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { StudentProfilePage } from "@/pages/StudentProfilePage";
 import { WorkspacePlaceholder } from "@/pages/WorkspacePlaceholder";
 import { ProtectedRoute, PublicOnlyRoute } from "@/routes/Guards";
 import { useAuthStore } from "@/stores/authStore";
@@ -67,46 +71,10 @@ export function App() {
           <Route element={<ProtectedRoute requireOnboarding />}>
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route
-                path="/explore"
-                element={
-                  <WorkspacePlaceholder
-                    title="Explore Students"
-                    phase="Phase 3"
-                    description="Search and filter students by skills, college, language, availability, and learning mode."
-                  />
-                }
-              />
-              <Route
-                path="/matches"
-                element={
-                  <WorkspacePlaceholder
-                    title="Find Learning Partners"
-                    phase="Phase 3"
-                    description="Deterministic Skill Exchange and Study Together compatibility matches with clear reasons."
-                  />
-                }
-              />
-              <Route
-                path="/students/:userId"
-                element={
-                  <WorkspacePlaceholder
-                    title="Student Profile"
-                    phase="Phase 3"
-                    description="View a peer's skills, availability, reviews, ratings, and achievements."
-                  />
-                }
-              />
-              <Route
-                path="/connections"
-                element={
-                  <WorkspacePlaceholder
-                    title="My Connections"
-                    phase="Phase 3"
-                    description="Manage incoming, outgoing, and accepted peer learning connections."
-                  />
-                }
-              />
+              <Route path="/explore" element={<ExplorePage />} />
+              <Route path="/matches" element={<MatchesPage />} />
+              <Route path="/students/:userId" element={<StudentProfilePage />} />
+              <Route path="/connections" element={<ConnectionsPage />} />
               <Route
                 path="/sessions"
                 element={

@@ -25,10 +25,10 @@
 
 ### Phase 3: Smart Matching, Discovery & Connections
 
-- [ ] **MATCH-01**: Deterministic 0–100 peer matching service (Skill Exchange reciprocal scoring & Study Partner scoring) with match reasons and zero N+1 queries
-- [ ] **MATCH-02**: Matching APIs (`GET /api/v1/matches`, `GET /api/v1/matches/{user_id}`) with pagination and filters
-- [ ] **DISC-01**: Explore & Discover student marketplace with search, filters, sorting, pagination, and Student Profile page
-- [ ] **CONN-01**: Connection request system (send, accept, reject, cancel, remove) with duplicate prevention, recipient auth checks, and notifications
+- [x] **MATCH-01**: Deterministic 0–100 peer matching service (Skill Exchange reciprocal scoring & Study Partner scoring) with match reasons and zero N+1 queries
+- [x] **MATCH-02**: Matching APIs (`GET /api/v1/matches`, `GET /api/v1/matches/{user_id}`) with pagination and filters
+- [x] **DISC-01**: Explore & Discover student marketplace with search, filters, sorting, pagination, and Student Profile page
+- [x] **CONN-01**: Connection request system (send, accept, reject, cancel, remove) with duplicate prevention, recipient auth checks, and notifications
 
 ### Phase 4: Learning Sessions
 
@@ -78,7 +78,7 @@
 |-------------|-------|--------|
 | FOUND-01, FOUND-02, FOUND-03, FOUND-04, FOUND-05, LAND-01, AUTH-01, AUTH-02 | Phase 1 | Complete |
 | DB-01, PROF-01, PROF-02, SKILL-01 | Phase 2 | Complete |
-| MATCH-01, MATCH-02, DISC-01, CONN-01 | Phase 3 | Pending |
+| MATCH-01, MATCH-02, DISC-01, CONN-01 | Phase 3 | Complete |
 | SESS-01, SESS-02, SESS-03 | Phase 4 | Pending |
 | MSG-01, MSG-02, NOTF-01 | Phase 5 | Pending |
 | GAMI-01, REV-01, LEAD-01, DASH-01 | Phase 6 | Pending |

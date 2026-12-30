@@ -6,6 +6,15 @@ import type {
   StudentProfile,
   UserSkillsUpdatePayload,
 } from "@/types/profile";
+import type {
+  ConnectionItem,
+  ConnectionRequestItem,
+  ConnectionRequestsList,
+  DiscoveryQueryParams,
+  MatchMode,
+  MatchStudent,
+  PaginatedMatches,
+} from "@/types/matching";
 
 const API_BASE_URL = (
   (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000/api/v1"
@@ -117,4 +126,61 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+
+  // Matching & Discovery
+  getMatches: (params: DiscoveryQueryParams = {}) => {
+    const search = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") {
+        search.set(k, String(v));
+      }
+    });
+    const qs = search.toString();
+    return request<PaginatedMatches>(`${API_BASE_URL}/matches${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+    });
+  },
+  getMatchDetail: (userId: string, mode: MatchMode = "skill_exchange") =>
+    request<MatchStudent>(
+      `${API_BASE_URL}/matches/${encodeURIComponent(userId)}?mode=${encodeURIComponent(mode)}`,
+      { method: "GET" }
+    ),
+  searchUsers: (params: DiscoveryQueryParams = {}) => {
+    const search = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") {
+        search.set(k, String(v));
+      }
+    });
+    const qs = search.toString();
+    return request<PaginatedMatches>(`${API_BASE_URL}/users/search${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+    });
+  },
+
+  // Connections
+  sendConnectionRequest: (recipient_id: string, message?: string) =>
+    request<ConnectionRequestItem>(`${API_BASE_URL}/connections/request`, {
+      method: "POST",
+      body: JSON.stringify({ recipient_id, message }),
+    }),
+  getConnectionRequests: () =>
+    request<ConnectionRequestsList>(`${API_BASE_URL}/connections/requests`, {
+      method: "GET",
+    }),
+  actOnConnectionRequest: (requestId: string, action: "accept" | "reject" | "cancel") =>
+    request<ConnectionRequestItem>(
+      `${API_BASE_URL}/connections/requests/${encodeURIComponent(requestId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ action }),
+      }
+    ),
+  getConnections: () =>
+    request<ConnectionItem[]>(`${API_BASE_URL}/connections`, { method: "GET" }),
+  removeConnection: (connectionId: string) =>
+    request<{ deleted: boolean }>(
+      `${API_BASE_URL}/connections/${encodeURIComponent(connectionId)}`,
+      { method: "DELETE" }
+    ),
 };
