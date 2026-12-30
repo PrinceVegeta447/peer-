@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import { EditSessionModal } from "@/components/sessions/EditSessionModal";
 import { InviteMembersModal } from "@/components/sessions/InviteMembersModal";
+import { SessionResourcesPanel } from "@/components/sessions/SessionResourcesPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
@@ -354,6 +355,21 @@ export function SessionDetailPage() {
           </Card>
         )}
       </div>
+
+      {/* Shared Study Resources Vault (participants only) */}
+      {s.is_participant ? (
+        <SessionResourcesPanel
+          sessionId={s.id}
+          currentUserId={currentUserId}
+          isHost={s.is_host}
+          participants={s.participants}
+        />
+      ) : (
+        <Card className="flex items-center gap-2 p-5 text-xs text-[var(--muted-fg)]">
+          <Lock className="h-4 w-4 shrink-0" />
+          Shared study resources and cheat sheets are accessible only to confirmed participants.
+        </Card>
+      )}
 
       {/* Post-session Peer Review */}
       {s.is_participant && s.status === "completed" && s.participants.filter((p) => p.user_id !== currentUserId).length > 0 && (

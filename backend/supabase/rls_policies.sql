@@ -155,3 +155,39 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
 -- CREATE POLICY "avatars_user_upload"
 --   ON storage.objects FOR INSERT TO authenticated
 --   WITH CHECK (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+-- 11. Session Resources Vault (create PRIVATE bucket named 'session-resources' in Supabase UI)
+-- Only confirmed participants of a session can view/upload files inside `<session_id>/`.
+-- CREATE POLICY "session_resources_participant_select"
+--   ON storage.objects FOR SELECT TO authenticated
+--   USING (
+--     bucket_id = 'session-resources'
+--     AND EXISTS (
+--       SELECT 1 FROM public.session_participants sp
+--       WHERE sp.session_id::text = (storage.foldername(name))[1]
+--         AND sp.user_id = auth.uid()
+--     )
+--   );
+-- CREATE POLICY "session_resources_participant_insert"
+--   ON storage.objects FOR INSERT TO authenticated
+--   WITH CHECK (
+--     bucket_id = 'session-resources'
+--     AND EXISTS (
+--       SELECT 1 FROM public.session_participants sp
+--       WHERE sp.session_id::text = (storage.foldername(name))[1]
+--         AND sp.user_id = auth.uid()
+--     )
+--   );
+-- CREATE POLICY "session_resources_owner_or_host_delete"
+--   ON storage.objects FOR DELETE TO authenticated
+--   USING (
+--     bucket_id = 'session-resources'
+--     AND (
+--       owner = auth.uid()
+--       OR EXISTS (
+--         SELECT 1 FROM public.sessions s
+--         WHERE s.id::text = (storage.foldername(name))[1]
+--           AND s.host_id = auth.uid()
+--       )
+--     )
+--   );
